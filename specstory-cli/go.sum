@@ -48,8 +48,8 @@ github.com/charmbracelet/colorprofile v0.4.3 h1:QPa1IWkYI+AOB+fE+mg/5/4HRMZcaXex
 github.com/charmbracelet/colorprofile v0.4.3/go.mod h1:/zT4BhpD5aGFpqQQqw7a+VtHCzu+zrQtt1zhMt9mR4Q=
 github.com/charmbracelet/fang v1.0.1 h1:Acq+S3Mb5DLJ7IBQoot9dvAqOt3D2JnwrcVj8KVxjLI=
 github.com/charmbracelet/fang v1.0.1/go.mod h1:rWYOtBi0Jzp5+ornyX396QQd5ZNE81ss2QP2AhmnTl8=
-github.com/charmbracelet/glamour v1.0.0 h1:AWMLOVFHTsysl4WV8T8QgkQ0s/ZNZo7CiE4WKhk8l08=
-github.com/charmbracelet/glamour v1.0.0/go.mod h1:DSdohgOBkMr2ZQNhw4LZxSGpx3SvpeujNoXrQyH2hxo=
+github.com/charmbracelet/glamour v1.0.1 h1:iPSdXMW5ZX0+prEz1z/j9p43RZJ6XQgtwdbksULDbuw=
+github.com/charmbracelet/glamour v1.0.1/go.mod h1:7ylh17rYWnLUxl4dkJA2GJ1n20FujlNy3oZgWV4DJDs=
 github.com/charmbracelet/lipgloss v1.1.1-0.20250404203927-76690c660834 h1:ZR7e0ro+SZZiIZD7msJyA+NjkCNNavuiPBLgerbOziE=
 github.com/charmbracelet/lipgloss v1.1.1-0.20250404203927-76690c660834/go.mod h1:aKC/t2arECF6rNOnaKaVU6y4t4ZeHQzqfxedE/VkVhA=
 github.com/charmbracelet/ultraviolet v0.0.0-20261008173134-6b8d4baf91b4 h1:hISLzUbwcvJbGoNR6A3L/TpguRRnACBmZOee8LcHLJw=
