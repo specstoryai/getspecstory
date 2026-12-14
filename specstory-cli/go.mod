@@ -32,7 +32,7 @@ require (
 	go.opentelemetry.io/otel/sdk/metric v1.48.0
 	go.opentelemetry.io/otel/trace v1.48.0
 	golang.org/x/term v0.48.0 // terminal and console support
-	golang.org/x/text v0.44.0 // Text processing and Unicode normalization
+	golang.org/x/text v0.45.0 // Text processing and Unicode normalization
 	modernc.org/sqlite v1.64.0 // Pure Go SQLite database driver
 )
 
