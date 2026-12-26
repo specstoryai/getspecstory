@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Enumerate Mistral Vibe's tool inventory, for TOOL-AUDIT.
+#
+# Source: the harness's own declaration. Vibe puts no tool list on its headless
+# output stream, but it records one in the session journal: the first
+# `core_input` record carries `checkpoint_capabilities.tool_groups`, the tool
+# catalog the harness configured for the session. That record is written at
+# session start, before the first model call, so the inventory is read from
+# the harness rather than asked of the model and spends no quota. Auth is still
+# needed for the session to start: MISTRAL_API_KEY must be set (fail-fast
+# below), and the turn's outcome is reported on stderr as a credential health
+# check.
+#
+# Run this in an empty throwaway directory under an isolated $HOME (the
+# caller's job — no user settings, no MCP servers, no plugins), so the only
+# session in the store is the one this script starts.
+#
+# Factory SPI contract: print the raw tool list, one name per line, to stdout
+# and exit 0. Non-zero exit means enumeration failed — never an empty or
+# partial inventory — with the reason on stderr. The session store is left
+# under $HOME/.vibe for diagnosis.
+set -euo pipefail
+vibe="$HOME/.local/bin/vibe"
+[ -x "$vibe" ] || vibe=$(command -v vibe || true)
+if [ -z "$vibe" ] || [ ! -x "$vibe" ]; then
+  echo "list-tools: vibe binary not found (expected $HOME/.local/bin/vibe)" >&2
+  exit 1
+fi
+[ -n "${MISTRAL_API_KEY:-}" ] || { echo "list-tools: MISTRAL_API_KEY is not set" >&2; exit 1; }
+
+rm -rf "$HOME/.vibe/logs/session/unified"
+status=0
+timeout 120 "$vibe" -p "Reply with exactly the word OK." --output text \
+  < /dev/null > turn.log 2>&1 || status=$?
+
+# Find the session journal this run created and extract the tool names from
+# the first core_input record's checkpoint_capabilities.tool_groups.
+journal=$(find "$HOME/.vibe/logs/session/unified" -name '*.jsonl' -path '*/journal/*' 2>/dev/null | sort | head -1)
+if [ -z "$journal" ]; then
+  echo "list-tools: no session journal written (vibe exit $status)" >&2
+  head -c 600 turn.log >&2
+  exit 1
+fi
+
+tools=$(python3 - "$journal" <<'PY'
+import json, sys
+path = sys.argv[1]
+with open(path) as f:
+    for line in f:
+        try:
+            rec = json.loads(line)
+        except Exception:
+            continue
+        if rec.get("type") != "core_input":
+            continue
+        caps = (rec.get("payload") or {}).get("checkpoint_capabilities") or {}
+        names = []
+        for group in caps.get("tool_groups") or []:
+            for tool in group.get("tools") or []:
+                name = tool.get("name")
+                if name:
+                    names.append(name)
+        if names:
+            print("\n".join(names))
+        break
+PY
+)
+
+if [ -z "$tools" ]; then
+  echo "list-tools: no core_input tool catalog in $journal (vibe exit $status)" >&2
+  head -c 600 turn.log >&2
+  exit 1
+fi
+echo "turn exit: $status" >&2
+printf '%s\n' "$tools"

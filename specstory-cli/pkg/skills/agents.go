@@ -126,6 +126,8 @@ func buildRegistry(p hostPaths) []Agent {
 			GlobalDir: filepath.Join(p.home, ".pi", "agent", "skills"), ConfigDir: filepath.Join(p.home, ".pi", "agent")},
 		{Name: "qwen-code", DisplayName: "Qwen Code", ProjectDir: filepath.Join(".qwen", "skills"),
 			GlobalDir: filepath.Join(p.home, ".qwen", "skills"), ConfigDir: filepath.Join(p.home, ".qwen")},
+		{Name: "vibe", DisplayName: "Mistral Vibe", ProjectDir: canonicalRel,
+			GlobalDir: filepath.Join(p.home, ".vibe", "skills"), ConfigDir: filepath.Join(p.home, ".vibe")},
 		{Name: "roo", DisplayName: "Roo Code", ProjectDir: filepath.Join(".roo", "skills"),
 			GlobalDir: filepath.Join(p.home, ".roo", "skills"), ConfigDir: filepath.Join(p.home, ".roo")},
 		{Name: "windsurf", DisplayName: "Windsurf", ProjectDir: filepath.Join(".windsurf", "skills"),

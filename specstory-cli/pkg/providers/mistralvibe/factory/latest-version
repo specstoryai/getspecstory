@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Latest released version of Mistral Vibe (vibe).
+#
+# Channel: GitHub releases of mistralai/mistral-vibe — the repo the Homebrew
+# formula (homebrew-core Formula/m/mistral-vibe.rb) and the PyPI package
+# (mistral-vibe) both track. Resolved via the releases/latest web redirect
+# rather than the GitHub API to avoid unauthenticated API rate limits on
+# shared CI runners. The redirect tag carries a "v" prefix (v3.2.9); it is
+# stripped so the output matches the version the binary prints for --version
+# ("vibe 3.2.8") and the PyPI release version.
+#
+# Factory SPI contract: print the current released version to stdout and exit 0.
+# Non-zero exit means "sensor failure", never "no change". Output is opaque to
+# the factory — byte-compared against the stored reading, never parsed.
+set -euo pipefail
+url=$(curl -fsSLI --connect-timeout 10 --max-time 30 --retry 2 --retry-delay 2 -o /dev/null -w '%{url_effective}' https://github.com/mistralai/mistral-vibe/releases/latest)
+tag=${url##*/}
+# "latest" comes back unredirected when the repo has no releases — that is a
+# sensor failure, not a version.
+if [ -z "$tag" ] || [ "$tag" = "latest" ]; then
+  echo "could not resolve a release tag (got: $url)" >&2
+  exit 1
+fi
+version=${tag#v}
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+  echo "latest-version: unexpected release tag: $tag" >&2
+  exit 1
+fi
+printf '%s\n' "$version"

@@ -6,7 +6,7 @@
 
 ## SpecStory CLI
 
-SpecStory CLI is a cross-platform command-line tool for saving AI coding conversations from coding agents — terminal agents (e.g. Claude Code, Copilot CLI, Cursor CLI, Codex CLI, Gemini CLI, Droid CLI, Antigravity CLI, Muse Code, OpenCode, Qwen Code, Pi) as well as the Cursor IDE, Cursor Cloud Agents, and VS Code Copilot (including VS Code Insiders, VSCodium, and VSCodium Insiders).
+SpecStory CLI is a cross-platform command-line tool for saving AI coding conversations from coding agents — terminal agents (e.g. Claude Code, Copilot CLI, Cursor CLI, Codex CLI, Gemini CLI, Droid CLI, Antigravity CLI, Muse Code, OpenCode, Qwen Code, Pi, Mistral Vibe) as well as the Cursor IDE, Cursor Cloud Agents, and VS Code Copilot (including VS Code Insiders, VSCodium, and VSCodium Insiders).
 
 It saves your AI coding conversations as local markdown files of each session. It can optionally sync your markdown files to the [SpecStory Cloud](https://cloud.specstory.com), turning your AI chat history into a centralized knowledge system that you can chat with and search.
 
@@ -42,6 +42,7 @@ The following coding agents are supported in the SpecStory CLI:
 | [Pi](https://pi.dev)                                           | [piagent](pkg/providers/piagent/)               | JSONL       | `~/.pi/agent/sessions/`         |
 | [Qwen Code](https://github.com/QwenLM/qwen-code)               | [qwencode](pkg/providers/qwencode/)             | JSONL       | `~/.qwen/projects/`             |
 | [Grok Build](https://x.ai/cli)                                 | [grokbuild](pkg/providers/grokbuild/)           | JSONL       | `~/.grok/sessions/`             |
+| [Mistral Vibe](https://docs.mistral.ai/mistral-vibe)           | [mistralvibe](pkg/providers/mistralvibe/)               | JSONL       | `~/.vibe/logs/session/unified/` |
 
 ### Notes on Cursor Cloud Agents
 
@@ -379,6 +380,9 @@ specstory sync --config-dir ~/specstory-configs/myproject
 
 # Qwen Code command
 # qwen_cmd = "qwen"
+
+# Mistral Vibe command
+# vibe_cmd = "vibe"
 ```
 
 ### Configuration Options
@@ -421,6 +425,7 @@ specstory sync --config-dir ~/specstory-configs/myproject
 | `[providers]`     | `pi_cmd`                           | `"pi"`               | Pi command                                                          |
 | `[providers]`     | `qwen_cmd`                         | `"qwen"`             | Qwen Code command                                                   |
 | `[providers]`     | `grok_cmd`                         | `"grok"`             | Grok Build command                                                  |
+| `[providers]`     | `vibe_cmd`                         | `"vibe"`             | Mistral Vibe command                                                |
 | `[resume]`†       | `view_mode`                        | `"dense"`            | Picker layout: `dense` (more sessions) or `sparse` (more detail)    |
 | `[resume]`†       | `last_agent`                       | none                 | Provider id of the agent you last resumed into — the default target |
 | `[skills]`†       | `view_mode`                        | `"dense"`            | Skills browser layout: `dense` or `sparse`                          |
@@ -681,7 +686,7 @@ Sync specific session with debug output:
     └── session-data.json # JSON version of the SessionData returned from the provider for this session
 ```
 
-Claude Code, Codex CLI, Copilot CLI, Qwen Code, Factory Droid, Pi, Muse Code, OpenCode, and Grok Build use sequentially numbered JSON files in source order. Codex and Grok preserve native number precision and key order. Grok also exports the sidecars used for conversion and refreshes debug files even when its accepted records contain no rendered conversation. Gemini uses numbered per-message diagnostic objects. Pi includes its session header and inactive branches. Muse preserves native envelopes, metadata, diagnostics, and task-stream records even when they are omitted from Markdown. OpenCode exports its SQLite rows: the session row first, then every message row in sequence order, each with all of its stored columns. Antigravity numbers records in native `step_index` order, retains the accepted transcript in source order, and copies async task logs into `tasks/` with their original names and bytes. Copilot CLI exports every accepted `events.jsonl` record with its full envelope, including the harness records (hooks, permission prompts, model-call telemetry) that are omitted from Markdown and, for the system prompt and model-call records, from the raw data synced to the cloud. DeepSeek TUI pretty-prints the original session JSON, including unknown fields, to `raw-session.json`. Cursor Cloud Agent pretty-prints the mirrored API objects (`agent.json`, `conversation.json`, `usage.json`) and one `run-<n>-<run-id>.json` per run, numbered in run order, holding the run object and its stream events.
+Claude Code, Codex CLI, Copilot CLI, Qwen Code, Factory Droid, Pi, Muse Code, OpenCode, Grok Build, and Mistral Vibe use sequentially numbered JSON files in source order. Codex and Grok preserve native number precision and key order. Grok also exports the sidecars used for conversion and refreshes debug files even when its accepted records contain no rendered conversation. Gemini uses numbered per-message diagnostic objects. Pi includes its session header and inactive branches. Mistral Vibe exports the accepted journal records in sequence order, including the projection deltas, action results, and command records used for conversion. Muse preserves native envelopes, metadata, diagnostics, and task-stream records even when they are omitted from Markdown. OpenCode exports its SQLite rows: the session row first, then every message row in sequence order, each with all of its stored columns. Antigravity numbers records in native `step_index` order, retains the accepted transcript in source order, and copies async task logs into `tasks/` with their original names and bytes. Copilot CLI exports every accepted `events.jsonl` record with its full envelope, including the harness records (hooks, permission prompts, model-call telemetry) that are omitted from Markdown and, for the system prompt and model-call records, from the raw data synced to the cloud. DeepSeek TUI pretty-prints the original session JSON, including unknown fields, to `raw-session.json`. Cursor Cloud Agent pretty-prints the mirrored API objects (`agent.json`, `conversation.json`, `usage.json`) and one `run-<n>-<run-id>.json` per run, numbered in run order, holding the run object and its stream events.
 
 All numbered exporters refresh their provider-owned debug files on each export, removing obsolete records while preserving `session-data.json` and unrelated files. Native exports use the same input snapshot as conversion. Cursor CLI filenames include both DAG position and SQLite rowid, with separate orphan files. Cursor IDE and VS Code Copilot use a single `raw-composer.json` or `raw-session.json` instead of numbered records.
 

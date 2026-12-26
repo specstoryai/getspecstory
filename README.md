@@ -49,7 +49,8 @@ Grok Build         │
 Muse Code          │
 OpenCode           │
 Pi                 │
-Qwen Code          ┘
+Qwen Code          │
+Mistral Vibe       ┘
 ```
 
 ## Workflow
@@ -86,6 +87,7 @@ SpecStory integrates seamlessly with your favorite AI coding tools, automaticall
 | [Pi](https://pi.dev) | CLI | 0.85.1+ | **[SpecStory CLI](https://specstory.com/specstory-cli)** | [Open](https://github.com/specstoryai/getspecstory/tree/dev/specstory-cli/pkg/providers/piagent) | `brew tap specstoryai/tap`<br/>`brew install specstory` |
 | [Grok Build](https://x.ai/cli) | CLI | 1.0.34+ | **[SpecStory CLI](https://specstory.com/specstory-cli)** | [Open](https://github.com/specstoryai/getspecstory/tree/dev/specstory-cli/pkg/providers/grokbuild) | `brew tap specstoryai/tap`<br/>`brew install specstory` |
 | [OpenCode](https://opencode.ai/) | CLI | | **[SpecStory CLI](https://specstory.com/specstory-cli)** | [Open](https://github.com/specstoryai/getspecstory/tree/dev/specstory-cli/pkg/providers/opencode) | `brew tap specstoryai/tap`<br/>`brew install specstory` |
+| [Mistral Vibe](https://docs.mistral.ai/mistral-vibe) | CLI | 3.2.8+ | **[SpecStory CLI](https://specstory.com/specstory-cli)** | [Open](https://github.com/specstoryai/getspecstory/tree/dev/specstory-cli/pkg/providers/vibecli) | `brew tap specstoryai/tap`<br/>`brew install specstory` |
 | Any [Agent Skills](https://agentskills.io)                                    | Skill      | Node 22.5+   | **[Lore](./lore)** 📜                                             | [Open](./lore)                                                                                          | `npx skills add specstoryai/getspecstory --skill lore`        |
 
 > [!TIP]
@@ -96,7 +98,7 @@ SpecStory integrates seamlessly with your favorite AI coding tools, automaticall
 
 ### Terminal Coding Agents
 
-**One installation works with all terminal coding agents** - Claude Code, Cursor CLI, Codex, Copilot CLI, Droid, DeepSeek, Antigravity CLI, OpenCode, Qwen Code, and Pi - and with Cursor Cloud Agents, read from the Cursor API with your API key (set `CURSOR_API_KEY`, or `cursor_api_key` under `[providers]` in `~/.specstory/cli/config.toml`):
+**One installation works with all terminal coding agents** - Claude Code, Cursor CLI, Codex, Copilot CLI, Droid, DeepSeek, Antigravity CLI, OpenCode, Qwen Code, Pi, and Mistral Vibe - and with Cursor Cloud Agents, read from the Cursor API with your API key (set `CURSOR_API_KEY`, or `cursor_api_key` under `[providers]` in `~/.specstory/cli/config.toml`):
 
 ```bash
 # Check which agents are installed
@@ -116,6 +118,7 @@ specstory run muse         # Launch Muse Code
 specstory run opencode     # Launch OpenCode
 specstory run qwen         # Launch Qwen Code
 specstory run pi           # Launch Pi
+specstory run vibe         # Launch Mistral Vibe
 specstory run              # Launch the default agent (Claude Code)
 
 # Render all prior agent coding sessions in the project as markdown

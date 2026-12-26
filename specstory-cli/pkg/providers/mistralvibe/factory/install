@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Install Mistral Vibe (vibe) at an exact version, for the factory's audits
+# (TOOL-AUDIT, SESSION-AUDIT).
+#
+# Channel: PyPI (mistral-vibe) — the package the Homebrew formula and the
+# GitHub releases both publish from. A pip install with --prefix $HOME/.local
+# puts the binary at $HOME/.local/bin/vibe, so the caller isolates the install
+# by pointing $HOME at a throwaway directory; pip's cache lands under that
+# $HOME too. Needs Python >= 3.10 on the PATH (the package's requires-python).
+#
+# Factory SPI contract: `install <version>` installs the agent under $HOME,
+# prints the version as read back from the installed binary, and exits 0.
+# Non-zero exit means the install failed or the binary reports a different
+# version — never "close enough".
+set -euo pipefail
+version=${1:?usage: install <version>}
+python3 -m pip install --quiet --prefix "$HOME/.local" --no-warn-script-location \
+  "mistral-vibe==$version" >&2
+# pip --prefix puts console scripts in $HOME/.local/bin on POSIX.
+bin="$HOME/.local/bin/vibe"
+[ -x "$bin" ] || bin="$(find "$HOME/.local" -name vibe -type f -perm -u+x 2>/dev/null | head -1)"
+if [ -z "$bin" ] || [ ! -x "$bin" ]; then
+  echo "install: vibe binary not found under $HOME/.local" >&2
+  exit 1
+fi
+installed=$("$bin" --version 2>/dev/null | head -1 | awk '{print $2}')
+if [ "$installed" != "$version" ]; then
+  echo "install: wanted $version, binary reports $installed" >&2
+  exit 1
+fi
+echo "$installed"

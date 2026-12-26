@@ -290,6 +290,8 @@ func colorForAgent(id string) color.Color {
 		return lipgloss.Color("#8B5CF6") // violet
 	case "qwen":
 		return lipgloss.Color("#0A2DFF") // Qwen blue
+	case "vibe":
+		return lipgloss.Color("#FF7000") // Mistral orange
 	default:
 		return lipgloss.Color("250")
 	}
