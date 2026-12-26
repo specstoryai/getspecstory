@@ -346,21 +346,56 @@ func (p *Provider) ListAllAgentChatSessions() ([]spi.GlobalSessionRef, error) {
 }
 
 // ListAllAgentChatSessionsProgress enumerates all Vibe sessions with live scan
-// progress, using the shared parallel scanner.
+// progress. Vibe stores one directory per session (meta.json + journal/*.jsonl
+// + chunks/), not a flat set of .jsonl files, so the shared spi.ScanSessionsInParallel
+// walker (which hands the scan callback individual *.jsonl file paths) cannot be
+// used here; enumeration walks the session directories directly instead.
 func (p *Provider) ListAllAgentChatSessionsProgress(r *spi.ScanReporter) ([]spi.GlobalSessionRef, error) {
-	root, err := vibeSessionsRoot()
+	dirs, err := listSessionDirs()
 	if err != nil {
 		return nil, err
 	}
-	scan := func(path string) (*spi.GlobalSessionRef, error) {
-		s, sErr := scanVibeSession(path)
-		if sErr != nil {
-			return nil, sErr
+	refs := make([]spi.GlobalSessionRef, 0, len(dirs))
+	for _, dir := range dirs {
+		ref, scanErr := scanSessionDirRef(dir)
+		if scanErr != nil {
+			// One malformed session must not abort the whole sweep.
+			slog.Warn("reindex: failed to scan session", "agent", providerID, "path", dir, "error", scanErr)
+			continue
 		}
-		if s == nil {
-			return nil, nil // not a session with a user message
+		if ref == nil {
+			continue // no user message yet
 		}
-		return scanToGlobalRef(s, path), nil
+		refs = append(refs, *ref)
+		r.Add(1)
 	}
-	return spi.ScanSessionsInParallel(root, providerID, r, scan)
+	return refs, nil
+}
+
+// scanSessionDirRef builds the GlobalSessionRef for one session directory. A
+// panic while parsing is converted into an error so a single malformed session
+// is logged and skipped rather than crashing the enumeration sweep.
+func scanSessionDirRef(dir string) (ref *spi.GlobalSessionRef, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			ref, err = nil, fmt.Errorf("panic scanning session: %v", r)
+		}
+	}()
+	scan, err := scanVibeSession(dir)
+	if err != nil {
+		return nil, err
+	}
+	if scan == nil {
+		return nil, nil
+	}
+	ref = scanToGlobalRef(scan, dir)
+	// A session spans several files (meta.json, journal/*.jsonl, chunks/), and
+	// appending to a journal file does not move the session directory's own
+	// mtime. Fingerprint the combined journal size and newest mtime — the same
+	// on-disk signature the watcher uses — so reindex notices appends instead of
+	// treating the session as unchanged.
+	if stamp, sErr := newestJournalStamp(dir); sErr == nil && stamp.size > 0 {
+		ref.Fingerprint = &spi.SessionFingerprint{Size: stamp.size, Mtime: stamp.mtime.UnixMilli()}
+	}
+	return ref, nil
 }
