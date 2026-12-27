@@ -365,13 +365,13 @@ func toolBaseName(name string) string {
 // classifyToolType maps Vibe tool names to the schema tool-type taxonomy.
 func classifyToolType(name string) string {
 	switch toolBaseName(strings.ToLower(name)) {
-	case "read_file", "read", "ls":
+	case "read_file", "read", "ls", "open_url":
 		return schema.ToolTypeRead
 	case "write_file", "write", "edit", "create_file":
 		return schema.ToolTypeWrite
 	case "bash", "shell", "powershell":
 		return schema.ToolTypeShell
-	case "grep", "glob", "find", "search", "open_url", "web_search":
+	case "grep", "glob", "find", "search", "web_search":
 		return schema.ToolTypeSearch
 	case "todo", "todo_write", "todo_read", "tasklist", "task_manager":
 		return schema.ToolTypeTask

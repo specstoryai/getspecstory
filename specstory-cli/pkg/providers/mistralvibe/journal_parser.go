@@ -202,6 +202,14 @@ func readJournal(sessionDir string, meta *sessionMeta) (*sessionSnapshot, error)
 				applyProjectionDelta(snapshot, rec.Payload, entryIndex, path, lineNumber)
 			case recActionResult:
 				applyActionResult(snapshot, rec.Payload, path, lineNumber)
+			case recCommandReserved, recCoreInput, recActionIntent, recCallbackRegistered, recCallbackResolved:
+				// Observed harness records that carry no conversation content or
+				// token usage for the normalized session. They stay in RawData but
+				// are not rendered, so they are named here rather than falling
+				// through to the unknown-kind log below.
+			default:
+				// Only a genuinely new record kind reaches here.
+				slog.Warn("vibe: unknown journal record type", "type", rec.Type, "file", path, "lineNumber", lineNumber)
 			}
 			return nil
 		}); err != nil {

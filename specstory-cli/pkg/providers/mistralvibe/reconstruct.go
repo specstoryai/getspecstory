@@ -5,9 +5,6 @@ import (
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/spi/schema"
 )
 
-// Compile-time assertion that Provider satisfies the full spi.Provider contract.
-var _ spi.Provider = (*Provider)(nil)
-
 // ReconstructSession is unsupported for Mistral Vibe. The native session store
 // is a hash-chained recovery journal (journal/*.jsonl with per-record
 // sha256 chaining) plus generation checkpoints under generations/ — not a

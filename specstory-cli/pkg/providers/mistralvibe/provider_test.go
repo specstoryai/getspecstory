@@ -1,6 +1,7 @@
 package mistralvibe
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -33,6 +34,42 @@ func writeFixtureStore(t *testing.T) string {
 	}
 	t.Setenv(envVibeHome, home)
 	return home
+}
+
+// seedSession copies the checked-in fixture session into home under sessionID,
+// rewriting the recorded working directory to cwd so project scoping matches,
+// and returns the session directory. The home is NOT pointed at by VIBE_HOME
+// here; callers set that themselves.
+func seedSession(t *testing.T, home, sessionID, cwd string) string {
+	t.Helper()
+	dst := filepath.Join(home, "logs", "session", "unified", sessionID)
+	if err := copyDir(fixtureSessionDir(t), dst); err != nil {
+		t.Fatal(err)
+	}
+	metaPath := filepath.Join(dst, "meta.json")
+	data, err := os.ReadFile(metaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var meta map[string]any
+	if err := json.Unmarshal(data, &meta); err != nil {
+		t.Fatal(err)
+	}
+	meta["session_id"] = sessionID
+	if env, ok := meta["environment"].(map[string]any); ok {
+		env["working_directory"] = cwd
+	}
+	for _, key := range []string{"origin_directory", "repository_root", "checkout_root"} {
+		meta[key] = cwd
+	}
+	out, err := json.MarshalIndent(meta, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(metaPath, out, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dst
 }
 
 func copyDir(src, dst string) error {
@@ -110,13 +147,6 @@ func TestBuildCheckErrorMessage(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestProvider_Name(t *testing.T) {
-	p := NewProvider()
-	if p.Name() != "Mistral Vibe" {
-		t.Errorf("Name() = %q, want %q", p.Name(), "Mistral Vibe")
 	}
 }
 

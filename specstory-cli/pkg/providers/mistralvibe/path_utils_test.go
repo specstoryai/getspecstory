@@ -143,6 +143,50 @@ func TestListSessionDirs_EmptyRoot(t *testing.T) {
 	}
 }
 
+// swapCase returns s with every ASCII letter's case flipped, to build a
+// differently-cased spelling of a real directory name.
+func swapCase(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		switch {
+		case c >= 'a' && c <= 'z':
+			b[i] = c - 'a' + 'A'
+		case c >= 'A' && c <= 'Z':
+			b[i] = c - 'A' + 'a'
+		}
+	}
+	return string(b)
+}
+
+// A project reached through a differently-cased spelling of a real directory
+// must still resolve its sessions: the local root's spelling is canonicalized
+// at the boundary rather than compared case-insensitively.
+func TestSessionDirsInProject_DifferentlyCasedPath(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv(envVibeHome, home)
+	parent := t.TempDir()
+	real := filepath.Join(parent, "MyProject")
+	if err := os.Mkdir(real, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	seedSession(t, home, fixtureSessionID, real)
+
+	alt := filepath.Join(parent, swapCase("MyProject"))
+	if _, err := os.Stat(alt); err != nil {
+		// Case-sensitive filesystem: the two spellings are genuinely different
+		// directories and must not match, so there is nothing to assert here.
+		t.Skipf("filesystem is case-sensitive (%s): %v", alt, err)
+	}
+
+	dirs, err := sessionDirsInProject(alt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dirs) != 1 {
+		t.Errorf("sessionDirsInProject(%q) returned %d dirs, want 1 via the canonicalized match", alt, len(dirs))
+	}
+}
+
 func TestCwdMatchesCandidate(t *testing.T) {
 	candidates := []string{"/home/user/project"}
 	if !cwdMatchesCandidate("/home/user/project", candidates) {
@@ -180,7 +224,8 @@ func TestClassifyToolType(t *testing.T) {
 		{"file_system.edit", "write"},
 		{"file_system.bash", "shell"},
 		{"file_system.grep", "search"},
-		{"web_search.open_url", "search"},
+		{"web_search.open_url", "read"},
+		{"web_search.web_search", "search"},
 		{"todo", "task"},
 		{"some_unknown_tool", "unknown"},
 	}
