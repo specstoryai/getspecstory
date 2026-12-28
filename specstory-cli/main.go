@@ -1594,12 +1594,17 @@ func main() {
 		NoTelemetryPrompts: noTelemetryPrompts,
 		NoRedactSecrets:    noRedactSecrets,
 	}
+	cloudFlags := cmdpkg.CloudFlagBindings{
+		URL:           &cloudURL,
+		NoCloudSync:   &noCloudSync,
+		OnlyCloudSync: &onlyCloudSync,
+	}
 	rootCmd = createRootCommand()
 	runCmd = createRunCommand()
-	watchCmd := cmdpkg.CreateWatchCommand(&cloudURL, sessionFlagDefaults)
-	resumeCmd := cmdpkg.CreateResumeCommand(&cloudURL, sessionFlagDefaults)
+	watchCmd := cmdpkg.CreateWatchCommand(cloudFlags, sessionFlagDefaults)
+	resumeCmd := cmdpkg.CreateResumeCommand(cloudFlags, sessionFlagDefaults)
 	reindexCmd := cmdpkg.CreateReindexCommand()
-	searchCmd := cmdpkg.CreateSearchCommand(&cloudURL, sessionFlagDefaults)
+	searchCmd := cmdpkg.CreateSearchCommand(cloudFlags, sessionFlagDefaults)
 	skillsCmd := cmdpkg.CreateSkillsCommand(&cloudURL)
 	syncCmd = createSyncCommand()
 	listCmd := cmdpkg.CreateListCommand()

@@ -1,5 +1,14 @@
 # Specstory CLI Changelog
 
+## v2.17.1 2026-12-28
+
+### 🐛 Bug Fixes
+
+- The `--no-cloud-sync` flag is now honored by `specstory watch`, `specstory resume` and `specstory search`, not just by `run` and `sync`. Previously these three commands accepted the flag but, if you were logged in to SpecStory Cloud, still uploaded the sessions they saved. They also now report an error when `--no-cloud-sync` and `--only-cloud-sync` are used together, as `run` and `sync` already did. Thanks to Mohammed Omer A. Bin Afif for the bug report.
+- Turning off local markdown files with `enabled = false` under `[local_sync]` in `config.toml` is now honored by `specstory watch`, `specstory resume` and `specstory search`, not just by `run` and `sync`. Previously these three commands still wrote markdown files locally unless you also passed `--only-cloud-sync`.
+- If a `config.toml` section header had a comment after it, such as `[providers] # local commands`, then `specstory resume`, `specstory search` and `specstory skills` could damage the config file when they save your preferences. Saving could either delete that section, or add a second `[resume]` or `[skills]` section. A duplicate section makes the file invalid, so SpecStory ignored all of your settings in it. If your settings are being ignored, check the file for a duplicate section and delete the extra one. Thanks again to Mohammed Omer A. Bin Afif for the bug report.
+- On Windows, SpecStory no longer occasionally hangs when it should be exiting: after you quit the agent in `specstory run` or `specstory resume`, or press Ctrl+C in `specstory watch`. If Windows reported a file watching error just as SpecStory was shutting down, the file watcher could get stuck closing and SpecStory never exited. SpecStory now stops waiting for a stuck file watcher after 5 seconds. This could affect every supported agent except Cursor Cloud Agents.
+
 ## v2.17.0 2026-11-06
 
 ### 📢 Announcements

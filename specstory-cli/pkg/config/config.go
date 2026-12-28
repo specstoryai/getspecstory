@@ -918,33 +918,25 @@ func (c *Config) GetSkillsDefaultLocation() string {
 // itself is rewritten with the active keys, so that section's template comments
 // are replaced on first save. Pass an empty value to leave that key out.
 func SaveResumePrefs(viewMode, lastAgent string) error {
-	path := getUserConfigPath()
-	if path == "" {
-		return fmt.Errorf("could not determine user config path")
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fmt.Errorf("creating config directory: %w", err)
-	}
-
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			return fmt.Errorf("reading config: %w", err)
-		}
-		data = []byte(processTemplate(defaultConfigTemplate, "user"))
-	}
-
-	updated := upsertResumeSection(string(data), viewMode, lastAgent)
-	if err := os.WriteFile(path, []byte(updated), 0o600); err != nil {
-		return fmt.Errorf("writing config: %w", err)
-	}
-	return nil
+	return saveUserConfigSection("resume", []tomlKeyVal{
+		{"view_mode", viewMode},
+		{"last_agent", lastAgent},
+	})
 }
 
 // SaveSkillsPrefs persists the skills browser view mode and last-used install location to
 // the user-level config, upserting ONLY the [skills] section (preserving the rest of the
 // file). Pass an empty value to leave that key out.
 func SaveSkillsPrefs(viewMode, defaultLocation string) error {
+	return saveUserConfigSection("skills", []tomlKeyVal{
+		{"view_mode", viewMode},
+		{"default_location", defaultLocation},
+	})
+}
+
+// saveUserConfigSection upserts one section of the user-level config, starting from the
+// default template when the file does not exist yet.
+func saveUserConfigSection(section string, kvs []tomlKeyVal) error {
 	path := getUserConfigPath()
 	if path == "" {
 		return fmt.Errorf("could not determine user config path")
@@ -961,10 +953,13 @@ func SaveSkillsPrefs(viewMode, defaultLocation string) error {
 		data = []byte(processTemplate(defaultConfigTemplate, "user"))
 	}
 
-	updated := upsertTOMLSection(string(data), "skills", []tomlKeyVal{
-		{"view_mode", viewMode},
-		{"default_location", defaultLocation},
-	})
+	updated := upsertTOMLSection(string(data), section, kvs)
+	// A config that doesn't parse is ignored as a whole on the next start, which would
+	// silently turn things like disabled cloud sync back on. A remembered preference is
+	// not worth that, so leave the file as it was.
+	if _, err := toml.Decode(updated, &Config{}); err != nil {
+		return fmt.Errorf("not saving [%s] preferences, config would not be valid TOML: %w", section, err)
+	}
 	if err := os.WriteFile(path, []byte(updated), 0o600); err != nil {
 		return fmt.Errorf("writing config: %w", err)
 	}
@@ -977,33 +972,40 @@ type tomlKeyVal struct {
 	val string
 }
 
-// upsertResumeSection replaces the [resume] section of a TOML document with active
-// view_mode/last_agent keys, preserving every other line.
-func upsertResumeSection(content, viewMode, lastAgent string) string {
-	return upsertTOMLSection(content, "resume", []tomlKeyVal{
-		{"view_mode", viewMode},
-		{"last_agent", lastAgent},
-	})
+// tomlSectionName returns the name of the section a line opens, and whether it opens one.
+// The TOML parser decides, because a header may legally carry a trailing comment, inner
+// spaces or quoted names. Missing one here deletes the user's settings (when looking for
+// the next section) or duplicates a section (when looking for an existing one).
+func tomlSectionName(line string) (string, bool) {
+	line = strings.TrimSpace(line)
+	if !strings.HasPrefix(line, "[") {
+		return "", false
+	}
+	var table map[string]any
+	meta, err := toml.Decode(line, &table)
+	if err != nil || len(meta.Keys()) == 0 {
+		return "", false
+	}
+	return meta.Keys()[0].String(), true
 }
 
 // upsertTOMLSection replaces the named section of a TOML document with the given keys,
 // preserving every other line. If the section does not exist it is appended after a
-// blank-line separator. Only the named block is rewritten — other sections and their
-// comments are untouched. Keys with an empty value are omitted.
+// blank-line separator. Only the body of the named section is rewritten — its header line,
+// other sections, and the comments directly above the next section are untouched. Keys with
+// an empty value are omitted.
 func upsertTOMLSection(content, section string, kvs []tomlKeyVal) string {
 	var block strings.Builder
-	fmt.Fprintf(&block, "[%s]\n", section)
 	for _, kv := range kvs {
 		if kv.val != "" {
 			fmt.Fprintf(&block, "%s = %q\n", kv.key, kv.val)
 		}
 	}
 
-	header := "[" + section + "]"
 	lines := strings.Split(content, "\n")
 	start := -1
 	for i, ln := range lines {
-		if strings.TrimSpace(ln) == header {
+		if name, ok := tomlSectionName(ln); ok && name == section {
 			start = i
 			break
 		}
@@ -1015,21 +1017,28 @@ func upsertTOMLSection(content, section string, kvs []tomlKeyVal) string {
 		if out != "" {
 			out += "\n\n"
 		}
-		return out + block.String()
+		return out + "[" + section + "]\n" + block.String()
 	}
 
-	// Replace from the header up to (but not including) the next top-level section.
+	// Replace from after the header up to (but not including) the next section.
 	end := len(lines)
 	for j := start + 1; j < len(lines); j++ {
-		t := strings.TrimSpace(lines[j])
-		if strings.HasPrefix(t, "[") && strings.HasSuffix(t, "]") {
+		if _, ok := tomlSectionName(lines[j]); ok {
 			end = j
+			// Comments directly above a header describe that section, so they stay with
+			// it, along with the blank lines that set them apart.
+			for end > start+1 && strings.HasPrefix(strings.TrimSpace(lines[end-1]), "#") {
+				end--
+			}
+			for end > start+1 && strings.TrimSpace(lines[end-1]) == "" {
+				end--
+			}
 			break
 		}
 	}
 
 	var b strings.Builder
-	for i := 0; i < start; i++ {
+	for i := 0; i <= start; i++ {
 		b.WriteString(lines[i])
 		b.WriteString("\n")
 	}

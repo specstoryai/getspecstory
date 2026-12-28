@@ -34,27 +34,40 @@ type SessionFlagDefaults struct {
 	NoRedactSecrets    bool
 }
 
+// CloudFlagBindings points the cloud flags at the variables main reads before a
+// command's RunE: the root's PersistentPreRunE validates them, applies the URL,
+// and turns the sync manager on or off. A command-local copy of one of these
+// flags would parse without error and never reach that code, so --no-cloud-sync
+// would be accepted while sessions still uploaded.
+type CloudFlagBindings struct {
+	URL           *string
+	NoCloudSync   *bool
+	OnlyCloudSync *bool
+}
+
 // registerSessionProcessingFlags registers the flag set shared by watch,
 // resume, and search. run and sync register the same flag names in main via
 // BoolVar bindings to package globals that are also consumed outside command
 // context; their names and defaults must stay in lockstep with this list.
 //
-// cloud-url binds to the shared pointer the root applies in PersistentPreRunE.
+// The cloud flags bind to main's variables (see CloudFlagBindings). main has
+// already merged the config file into the two bools, so their current values
+// are the flag defaults.
 // The telemetry endpoint/service-name flags are inert here — they are consumed
 // process-wide by main's startup arg scan — and registered only so cobra
 // accepts them. debug-raw, provenance and cloud-url are hidden, matching
 // run/sync.
-func registerSessionProcessingFlags(cmd *cobra.Command, cloudURL *string, d SessionFlagDefaults) {
+func registerSessionProcessingFlags(cmd *cobra.Command, cloud CloudFlagBindings, d SessionFlagDefaults) {
 	cmd.Flags().String("output-dir", d.OutputDir, "custom output directory for markdown files (default: ./.specstory/history)")
 	cmd.Flags().String("debug-dir", d.DebugDir, "custom output directory for debug data (default: ./.specstory/debug)")
-	cmd.Flags().Bool("only-cloud-sync", false, "skip local markdown file saves, only upload to cloud (requires authentication)")
-	cmd.Flags().Bool("no-cloud-sync", false, "disable cloud sync functionality")
+	cmd.Flags().BoolVar(cloud.OnlyCloudSync, "only-cloud-sync", *cloud.OnlyCloudSync, "skip local markdown file saves, only upload to cloud (requires authentication)")
+	cmd.Flags().BoolVar(cloud.NoCloudSync, "no-cloud-sync", *cloud.NoCloudSync, "disable cloud sync functionality")
 	cmd.Flags().Bool("debug-raw", false, "debug mode to output pretty-printed raw data files")
 	_ = cmd.Flags().MarkHidden("debug-raw")
 	cmd.Flags().Bool("local-time-zone", d.LocalTimeZone, "use local timezone for file name and content timestamps (when not present: UTC)")
 	cmd.Flags().Bool("provenance", false, "enable AI provenance tracking (correlate file changes to agent activity)")
 	_ = cmd.Flags().MarkHidden("provenance")
-	cmd.Flags().StringVar(cloudURL, "cloud-url", "", "override the default cloud API base URL")
+	cmd.Flags().StringVar(cloud.URL, "cloud-url", "", "override the default cloud API base URL")
 	_ = cmd.Flags().MarkHidden("cloud-url")
 	cmd.Flags().Bool("no-telemetry-prompts", d.NoTelemetryPrompts, "exclude prompt text from telemetry spans, if telemetry is enabled")
 	cmd.Flags().Bool("no-redact-secrets", d.NoRedactSecrets, "disable redaction of API keys and tokens from saved markdown history and cloud-synced session data")
