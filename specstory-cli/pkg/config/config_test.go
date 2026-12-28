@@ -1287,7 +1287,7 @@ claude_cmd = "claude --project-level"
 
 func TestUpsertResumeSection_AppendWhenAbsent(t *testing.T) {
 	in := "[local_sync]\n# enabled = false\n"
-	out := upsertResumeSection(in, "sparse", "codex")
+	out := upsertTOMLSection(in, "resume", []tomlKeyVal{{"view_mode", "sparse"}, {"last_agent", "codex"}})
 	if !strings.Contains(out, "[local_sync]") || !strings.Contains(out, "# enabled = false") {
 		t.Errorf("existing section/comments not preserved:\n%s", out)
 	}
@@ -1305,7 +1305,7 @@ func TestUpsertResumeSection_AppendWhenAbsent(t *testing.T) {
 
 func TestUpsertResumeSection_ReplacePreservingOthers(t *testing.T) {
 	in := "[resume]\nview_mode = \"dense\"\nlast_agent = \"claude\"\n\n[providers]\n# claude_cmd = \"claude\"\n"
-	out := upsertResumeSection(in, "sparse", "gemini")
+	out := upsertTOMLSection(in, "resume", []tomlKeyVal{{"view_mode", "sparse"}, {"last_agent", "gemini"}})
 	// The other section and its comment must survive untouched.
 	if !strings.Contains(out, "[providers]") || !strings.Contains(out, `# claude_cmd = "claude"`) {
 		t.Errorf("trailing section clobbered:\n%s", out)
@@ -1320,6 +1320,124 @@ func TestUpsertResumeSection_ReplacePreservingOthers(t *testing.T) {
 	}
 	if cfg.GetResumeViewMode() != "sparse" || cfg.GetResumeLastAgent() != "gemini" {
 		t.Errorf("values not replaced: %+v", cfg.Resume)
+	}
+}
+
+// Every save must change only the section's own keys. A header the code failed to
+// recognize once cost users the whole section below [resume], or left a second [resume]
+// that made the file unparseable.
+func TestUpsertTOMLSection_KeepsEverythingElse(t *testing.T) {
+	const newKeys = "view_mode = \"sparse\"\nlast_agent = \"codex\"\n"
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{
+			name: "next header has a comment",
+			in:   "[resume]\nview_mode = \"dense\"\n\n[providers] # local commands\nclaude_cmd = \"mine\"\n",
+			want: "[resume]\n" + newKeys + "\n[providers] # local commands\nclaude_cmd = \"mine\"\n",
+		},
+		{
+			name: "next header is quoted and contains a bracket",
+			in:   "[resume]\n\n[\"a]b\"] # note\nx = 1\n",
+			want: "[resume]\n" + newKeys + "\n[\"a]b\"] # note\nx = 1\n",
+		},
+		{
+			name: "next header is an array of tables",
+			in:   "[resume]\n\n[[extra]] # note\nx = 1\n",
+			want: "[resume]\n" + newKeys + "\n[[extra]] # note\nx = 1\n",
+		},
+		{
+			name: "own header has a comment",
+			in:   "[resume] # picker\nview_mode = \"dense\"\n\n[providers]\nclaude_cmd = \"mine\"\n",
+			want: "[resume] # picker\n" + newKeys + "\n[providers]\nclaude_cmd = \"mine\"\n",
+		},
+		{
+			name: "own header has inner spaces",
+			in:   "[ resume ]\nview_mode = \"dense\"\n",
+			want: "[ resume ]\n" + newKeys,
+		},
+		{
+			name: "comments above the next header stay, the section's own go",
+			in:   "[resume]\n# about view_mode\nview_mode = \"dense\"\n\n# my agents\n# at work\n[providers]\nclaude_cmd = \"mine\"\n",
+			want: "[resume]\n" + newKeys + "\n# my agents\n# at work\n[providers]\nclaude_cmd = \"mine\"\n",
+		},
+		{
+			name: "commented-out header is not a section",
+			in:   "# [resume]\n[providers]\nclaude_cmd = \"mine\"\n",
+			want: "# [resume]\n[providers]\nclaude_cmd = \"mine\"\n\n[resume]\n" + newKeys,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			kvs := []tomlKeyVal{{"view_mode", "sparse"}, {"last_agent", "codex"}}
+			got := upsertTOMLSection(tt.in, "resume", kvs)
+			if got != tt.want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, tt.want)
+			}
+			// Runs on every resume, so repeating it must not drift.
+			if again := upsertTOMLSection(got, "resume", kvs); again != got {
+				t.Errorf("second save changed the file:\n%s\nwant:\n%s", again, got)
+			}
+			if _, err := toml.Decode(got, &Config{}); err != nil {
+				t.Errorf("result is not valid TOML: %v", err)
+			}
+		})
+	}
+}
+
+// The user's file must come through a save intact, and must not be touched at all when
+// the result would not parse.
+func TestSavePrefs_UserConfigFile(t *testing.T) {
+	saveResume := func() error { return SaveResumePrefs("sparse", "codex") }
+	saveSkills := func() error { return SaveSkillsPrefs("sparse", "global") }
+	tests := []struct {
+		name    string
+		in      string
+		save    func() error
+		wantErr bool
+	}{
+		{"resume keeps commented sections", "[resume] # picker\n\n[cloud_sync] # off\nenabled = false\n\n[providers] # mine\nclaude_cmd = \"mine\"\n", saveResume, false},
+		{"skills keeps commented sections", "[skills] # browser\n\n[cloud_sync] # off\nenabled = false\n\n[providers] # mine\nclaude_cmd = \"mine\"\n", saveSkills, false},
+		// What the earlier bug left behind.
+		{"duplicate section is left alone", "[resume] # picker\n\n[cloud_sync]\nenabled = false\n\n[resume]\nview_mode = \"dense\"\n", saveResume, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			home := t.TempDir()
+			testutil.SetHome(t, home)
+			t.Chdir(t.TempDir())
+			path := createTempConfigFile(t, home, tt.in)
+
+			err := tt.save()
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("save error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if tt.wantErr {
+				after, readErr := os.ReadFile(path)
+				if readErr != nil {
+					t.Fatal(readErr)
+				}
+				if string(after) != tt.in {
+					t.Errorf("file changed despite the error:\n%s", after)
+				}
+				return
+			}
+
+			cfg, err := Load(nil)
+			if err != nil {
+				t.Fatalf("config no longer loads: %v", err)
+			}
+			if cfg.IsCloudSyncEnabled() {
+				t.Error("cloud_sync setting was lost")
+			}
+			if got := cfg.GetProviderCmd("claude"); got != "mine" {
+				t.Errorf("claude_cmd = %q, want it kept", got)
+			}
+		})
 	}
 }
 
