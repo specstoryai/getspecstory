@@ -1,5 +1,12 @@
 # Specstory CLI Changelog
 
+## v2.17.1 2026-12-28
+
+### 🐛 Bug Fixes
+
+- `--no-cloud-sync` is now honored by `specstory watch`, `specstory resume` and `specstory search`, not just by `run` and `sync`. Previously these three commands accepted the flag but, if you were logged in to SpecStory Cloud, still uploaded the sessions they saved. They also now report an error when `--no-cloud-sync` and `--only-cloud-sync` are used together, as `run` and `sync` already did. Thanks to Mohammed Omer A. Bin Afif for the bug report.
+- Turning off local markdown files with `enabled = false` under `[local_sync]` in `config.toml` is now honored by `specstory watch`, `specstory resume` and `specstory search`, not just by `run` and `sync`. Previously these three commands still wrote markdown files locally unless you also passed `--only-cloud-sync`.
+
 ## v2.17.0 2026-11-06
 
 ### 📢 Announcements
