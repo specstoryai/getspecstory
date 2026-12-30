@@ -36,9 +36,9 @@ func truncateSessionID(id string) string {
 }
 
 // CreateWatchCommand dynamically creates the watch command with provider information.
-// cloudURL binds to the parent's --cloud-url flag so PersistentPreRunE can apply it.
+// cloudFlags binds the cloud flags to main's variables so PersistentPreRunE sees them.
 // defaults carries the config-derived flag defaults shared with resume/search.
-func CreateWatchCommand(cloudURL *string, defaults SessionFlagDefaults) *cobra.Command {
+func CreateWatchCommand(cloudFlags CloudFlagBindings, defaults SessionFlagDefaults) *cobra.Command {
 	registry := factory.GetRegistry()
 	ids := registry.ListIDs()
 	providerList := registry.GetProviderList()
@@ -314,7 +314,7 @@ By default, 'watch' is for activity from all registered agent providers. Specify
 	// filter. The provider filter stays here rather than in the shared helper
 	// because resume and search act on one already-identified session, where
 	// filtering by provider has no meaning.
-	registerSessionProcessingFlags(watchCmd, cloudURL, defaults)
+	registerSessionProcessingFlags(watchCmd, cloudFlags, defaults)
 	watchCmd.Flags().Bool("json", false, "output session updates as JSON lines (one JSON object per line)")
 	watchCmd.Flags().String("config-dir", "", "custom directory for the project-level config.toml (default: ./.specstory/cli)")
 	AddProvidersFlag(watchCmd)
