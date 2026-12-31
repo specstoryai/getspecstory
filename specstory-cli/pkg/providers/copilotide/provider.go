@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/analytics"
+	"github.com/specstoryai/getspecstory/specstory-cli/pkg/log"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/vscode"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/spi"
 )
@@ -400,20 +401,20 @@ func (p *Provider) ExecAgentAndWatch(projectPath string, customCommand string, r
 	if resumeSessionID != "" {
 		// Reconstruction held the write until the app was quit, and the open
 		// below starts it fresh — which is when the Chat panel reads the index.
-		fmt.Fprintf(os.Stderr, "\nSession is ready — it will appear in %s's Chat panel.\n", p.variant.AppName)
+		log.UserMessage("\nSession is ready — it will appear in %s's Chat panel.\n", p.variant.AppName)
 	}
 	if err := p.openApp(projectPath, customCommand); err != nil {
 		// Opening is best-effort; a failure here should not surface as a hard error
 		// since the user can open the IDE manually and watching still works.
 		slog.Debug("Could not open the IDE automatically", "app", p.variant.AppName, "error", err)
-		fmt.Fprintf(os.Stderr, "Open %s manually in: %s\n", p.variant.AppName, projectPath)
+		log.UserMessage("Open %s manually in: %s\n", p.variant.AppName, projectPath)
 		if errors.Is(err, vscode.ErrCLIMissing) {
-			fmt.Fprintf(os.Stderr, "To let SpecStory open the project for you, install the `%s` shell command:\n", p.variant.Command)
-			fmt.Fprintf(os.Stderr, "open the command palette in %s (Cmd/Ctrl+Shift+P) and run \"Shell Command: Install '%s' command in PATH\".\n", p.variant.AppName, p.variant.Command)
+			log.UserMessage("To let SpecStory open the project for you, install the `%s` shell command:\n", p.variant.Command)
+			log.UserMessage("open the command palette in %s (Cmd/Ctrl+Shift+P) and run \"Shell Command: Install '%s' command in PATH\".\n", p.variant.AppName, p.variant.Command)
 		}
 	}
 
-	fmt.Fprintf(os.Stderr, "Watching %s Copilot sessions in this project — press Ctrl-C to stop.\n", p.variant.AppName)
+	log.UserMessage("Watching %s Copilot sessions in this project — press Ctrl-C to stop.\n", p.variant.AppName)
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
@@ -428,7 +429,7 @@ func (p *Provider) ExecAgentAndWatch(projectPath string, customCommand string, r
 			break
 		}
 		if !waited {
-			fmt.Fprintf(os.Stderr, "Waiting for %s to open this project...\n", p.variant.AppName)
+			log.UserMessage("Waiting for %s to open this project...\n", p.variant.AppName)
 			waited = true
 		}
 		select {
@@ -438,7 +439,7 @@ func (p *Provider) ExecAgentAndWatch(projectPath string, customCommand string, r
 		}
 	}
 	if waited {
-		fmt.Fprintf(os.Stderr, "%s opened the project — auto-saving Copilot chats.\n", p.variant.AppName)
+		log.UserMessage("%s opened the project — auto-saving Copilot chats.\n", p.variant.AppName)
 	}
 
 	// Retry loop for transient watcher failures (e.g. fsnotify setup errors);
