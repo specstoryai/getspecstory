@@ -1,9 +1,16 @@
 package cloud
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"github.com/specstoryai/getspecstory/specstory-cli/pkg/utils"
 )
 
 // TestShouldReplaceCategory tests the precedence logic for category replacement
@@ -897,5 +904,72 @@ func TestSessionsAttemptedWithCategoryTransitions(t *testing.T) {
 	}
 	if atomic.LoadInt32(&stats.SessionsUpdated) != 1 {
 		t.Errorf("SessionsUpdated = %d, want 1", stats.SessionsUpdated)
+	}
+}
+
+// A disabled manager must send nothing even when everything else needed for an
+// upload is in place. The enabled cases prove the setup really can upload, so
+// the disabled ones can't pass just because, say, authentication was missing.
+func TestSyncSessionToCloud_DisabledManagerSendsNothing(t *testing.T) {
+	tests := []struct {
+		name     string
+		enabled  bool
+		autosave bool // watch, resume and search autosave; sync does not
+		wantPUTs int32
+	}{
+		{"enabled autosave", true, true, 1},
+		{"enabled manual sync", true, false, 1},
+		{"disabled autosave", false, true, 0},
+		{"disabled manual sync", false, false, 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var requests, puts atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				if r.Method == http.MethodPut {
+					puts.Add(1)
+					w.WriteHeader(http.StatusCreated)
+					return
+				}
+				// The manual path asks first whether the session exists.
+				w.WriteHeader(http.StatusNotFound)
+			}))
+			defer server.Close()
+
+			origBaseURL, origSpecstoryDir, origManager := apiBaseURL, specstoryDir, globalSyncManager
+			t.Cleanup(func() {
+				apiBaseURL, specstoryDir, globalSyncManager = origBaseURL, origSpecstoryDir, origManager
+				ResetAuthCache()
+			})
+
+			// Logged in for this process only, so no auth file is read.
+			ResetAuthCache()
+			hasSessionToken = true
+			sessionAccessToken = "test-token"
+
+			dir := t.TempDir()
+			project, err := json.Marshal(ProjectData{WorkspaceID: "test-project", ProjectName: "test"})
+			if err != nil {
+				t.Fatalf("failed to marshal project config: %v", err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, utils.PROJECT_JSON_FILE), project, 0o644); err != nil {
+				t.Fatalf("failed to write project config: %v", err)
+			}
+			SetSpecstoryDir(dir)
+			SetAPIBaseURL(server.URL)
+			InitSyncManager(tt.enabled)
+
+			SyncSessionToCloud("session-1", filepath.Join(dir, "history", "s.md"), "# md", []byte("{}"), "{}", "Test Agent", "title", false, tt.autosave)
+			GetSyncManager().wg.Wait()
+
+			if got := puts.Load(); got != tt.wantPUTs {
+				t.Errorf("PUT requests = %d, want %d", got, tt.wantPUTs)
+			}
+			if !tt.enabled && requests.Load() != 0 {
+				t.Errorf("disabled manager made %d requests, want 0", requests.Load())
+			}
+		})
 	}
 }

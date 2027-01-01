@@ -79,7 +79,7 @@ type agentChoice struct {
 // picker (a Bubble Tea TUI over the sessions.db index — see docs/RESUME-TUI.md): browse
 // the current project's sessions across all agents, pick one, choose a target agent, then
 // reconstruct (cross-agent) or native-resume (same agent) and launch with auto-save.
-func CreateResumeCommand(cloudURL *string, defaults SessionFlagDefaults) *cobra.Command {
+func CreateResumeCommand(cloudFlags CloudFlagBindings, defaults SessionFlagDefaults) *cobra.Command {
 	longDesc := `Resume a past coding-agent session — in the same agent, or a different one.
 
 'resume' opens an interactive picker of the sessions in the current project across all agents. Press tab to switch projects. Pick a session, then choose which installed agent to continue it in, and go. Resuming into a different agent reconstructs the conversation into that agent's native format first.
@@ -188,7 +188,7 @@ Resuming SpecStory Cloud sessions (from your other machines) requires an active 
 		},
 	}
 
-	registerSessionProcessingFlags(resumeCmd, cloudURL, defaults)
+	registerSessionProcessingFlags(resumeCmd, cloudFlags, defaults)
 	// --session is registered on `resume` only — deliberately NOT in the shared
 	// flag registration, so `search` is untouched.
 	resumeCmd.Flags().String("session", "", "resume a specific session by URI or UUID (specstory://…, cloud permalink, or session UUID)")
