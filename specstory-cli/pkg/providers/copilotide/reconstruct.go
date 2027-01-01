@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"golang.org/x/term"
@@ -84,15 +83,15 @@ func (p *Provider) ReconstructSession(data *schema.SessionData, opts spi.Reconst
 	p.waitUntilAppQuit()
 
 	newID := uuid.NewString()
-	nowMs := time.Now().UnixMilli()
+	startMs := spi.ReconstructStart(len(turns)).UnixMilli()
 	title := spi.ResumedSessionTitle(data)
 
-	requests := buildRequestBlocks(turns, nowMs)
+	requests := buildRequestBlocks(turns, startMs)
 	// Match the timestamp of the last request block (staggered 1s per request
-	// starting at nowMs) so the session's "last updated" ordering is exact.
-	lastMs := nowMs
+	// starting at startMs) so the session's "last updated" ordering is exact.
+	lastMs := startMs
 	if n := len(requests); n > 0 {
-		lastMs = nowMs + int64(n-1)*1000
+		lastMs = startMs + int64(n-1)*1000
 	}
 
 	// The file mirrors a session VS Code itself compacted on close: a single
@@ -105,7 +104,7 @@ func (p *Provider) ReconstructSession(data *schema.SessionData, opts spi.Reconst
 	composer := map[string]any{
 		"version":           copilotSessionVersion,
 		"sessionId":         newID,
-		"creationDate":      nowMs,
+		"creationDate":      startMs,
 		"customTitle":       title,
 		"lastMessageDate":   lastMs,
 		"isImported":        true,
@@ -129,7 +128,7 @@ func (p *Provider) ReconstructSession(data *schema.SessionData, opts spi.Reconst
 		Title:           title,
 		LastMessageDate: lastMs,
 		Timing: sessionIndexTiming{
-			Created:            nowMs,
+			Created:            startMs,
 			LastRequestStarted: lastMs,
 			LastRequestEnded:   lastMs,
 		},

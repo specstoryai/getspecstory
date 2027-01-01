@@ -32,7 +32,7 @@ func (p *Provider) ReconstructSession(data *schema.SessionData, opts spi.Reconst
 	cwd := spi.ResolveWorkspaceRoot(opts, data)
 
 	newID := uuid.NewString()
-	base := time.Now().UTC()
+	base := spi.ReconstructStart(len(turns))
 
 	// Best-effort project hash; Gemini stores it but resume keys off the project dir.
 	projectHash, _ := HashProjectPath(cwd)

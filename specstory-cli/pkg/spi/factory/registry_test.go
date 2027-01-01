@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -535,6 +536,63 @@ func TestCLIProviderInvalidVersionOutput(t *testing.T) {
 			result := tt.provider.Check(`"` + path + `"`)
 			if result.Success || result.ErrorType != tt.want {
 				t.Fatalf("empty version output = %+v, want %q", result, tt.want)
+			}
+		})
+	}
+}
+
+// TestReconstructedTurnsAreNotInTheFuture guards every provider that returns its native
+// session as text. A rebuilt turn dated after the resume sorts after the user's new turns
+// in any reader that orders by time. The IDE providers write to a database instead and
+// check this in their own tests.
+func TestReconstructedTurnsAreNotInTheFuture(t *testing.T) {
+	useTempAgentStores(t)
+	message := func(role string) schema.Message {
+		return schema.Message{Role: role, Content: []schema.ContentPart{{Type: schema.ContentTypeText, Text: "text"}}}
+	}
+	// Enough turns that stamping them forward from now lands well in the future.
+	exchange := schema.Exchange{}
+	for range 30 {
+		exchange.Messages = append(exchange.Messages, message(schema.RoleUser), message(schema.RoleAgent))
+	}
+	data := &schema.SessionData{SessionID: "source", WorkspaceRoot: t.TempDir(), Exchanges: []schema.Exchange{exchange}}
+
+	// RFC 3339 strings, and Unix times in milliseconds or microseconds.
+	stamps := regexp.MustCompile(`"(20\d\d-\d\d-\d\dT[\d:.]+Z)"|:\s*(1[789]\d{11}(?:\d{3})?)\b`)
+	for _, id := range []string{"claude", "codex", "copilot", "deepseek", "droid", "gemini", "muse", "opencode", "pi", "qwen"} {
+		t.Run(id, func(t *testing.T) {
+			provider, err := GetRegistry().Get(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := provider.ReconstructSession(data, spi.ReconstructOptions{WorkspaceRoot: data.WorkspaceRoot})
+			if err != nil {
+				t.Fatal(err)
+			}
+			now := time.Now()
+			matches := stamps.FindAllStringSubmatch(string(out.Content), -1)
+			if len(matches) == 0 {
+				t.Fatal("no timestamps found")
+			}
+			for _, match := range matches {
+				var stamp time.Time
+				if match[1] != "" {
+					if stamp, err = time.Parse(time.RFC3339Nano, match[1]); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					units, err := strconv.ParseInt(match[2], 10, 64)
+					if err != nil {
+						t.Fatal(err)
+					}
+					stamp = time.UnixMilli(units)
+					if len(match[2]) == 16 {
+						stamp = time.UnixMicro(units)
+					}
+				}
+				if stamp.After(now) {
+					t.Fatalf("%s is %s after the resume", match[0], stamp.Sub(now))
+				}
 			}
 		})
 	}

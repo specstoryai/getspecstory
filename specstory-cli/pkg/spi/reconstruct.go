@@ -140,6 +140,14 @@ func RFC3339Millis(t time.Time) string {
 	return t.Format(reconstructMillisLayout)
 }
 
+// ReconstructStart returns the start time for a reconstructed session of the given number
+// of turns. Providers stamp turn i at most i+1 seconds after it, which keeps every rebuilt
+// turn in the past. Turns dated in the future would sort after the ones the user adds on
+// resume, for any reader that orders by timestamp.
+func ReconstructStart(turns int) time.Time {
+	return time.Now().UTC().Add(-time.Duration(turns+1) * time.Second)
+}
+
 // ResumedSessionTitle returns the display title for a session reconstructed from data: the
 // same readable title the source session shows in listings and in SpecStory Cloud (its first
 // user prompt, see ReadableTitleFromSessionData), else its trimmed slug, else "Resumed

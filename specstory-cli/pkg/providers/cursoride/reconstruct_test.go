@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/vscode"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/spi"
@@ -142,9 +143,11 @@ func TestReconstructSession_WritesGlobalDB(t *testing.T) {
 		if header.Type != wantType {
 			t.Errorf("bubble %d: header.Type = %d, want %d", i, header.Type, wantType)
 		}
-		// createdAt must be non-empty so Cursor can sort turns chronologically.
-		if header.CreatedAt == "" {
-			t.Errorf("bubble %d: header.CreatedAt is empty", i)
+		// Cursor sorts turns by createdAt, so it must be set, and must not be in the
+		// future, where it would sort after the turns added on resume.
+		created, err := time.Parse(time.RFC3339Nano, header.CreatedAt)
+		if err != nil || created.After(time.Now()) {
+			t.Errorf("bubble %d: header.CreatedAt = %q, want a past time (%v)", i, header.CreatedAt, err)
 		}
 	}
 
