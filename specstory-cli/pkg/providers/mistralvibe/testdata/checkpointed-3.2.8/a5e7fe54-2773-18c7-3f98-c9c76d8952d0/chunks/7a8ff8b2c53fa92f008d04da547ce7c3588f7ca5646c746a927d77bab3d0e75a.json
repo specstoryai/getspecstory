@@ -1,0 +1,437 @@
+[
+  {
+    "createdAt": 1798328142941,
+    "detail": {
+      "display": {
+        "message": "file_system.edit",
+        "settledMessage": "file_system.edit",
+        "settledVerb": "Ran",
+        "statusText": "Running file_system.edit",
+        "summary": "file_system.edit",
+        "verb": "Running"
+      },
+      "input": {
+        "file_path": "/home/user/project/auth.go",
+        "old_string": "return false",
+        "new_string": "return validate()"
+      },
+      "kind": "tool",
+      "toolName": "file_system.edit"
+    },
+    "generationStatus": "completed",
+    "id": "effect-f6af95a0-5e71-51a2-90af-2e46492738ce",
+    "inputEntryId": "rs-18f4f179223b1aaf",
+    "relatedEntryId": null,
+    "sessionId": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+    "state": {
+      "approvalSource": "bypass",
+      "approvalType": "always",
+      "decision": "execute",
+      "display": {
+        "message": "file_system.edit",
+        "success": true
+      },
+      "output": {
+        "_meta": {
+          "approval": {
+            "approvalSource": "bypass",
+            "approvalType": "always",
+            "decision": "execute"
+          },
+          "mistralai.vibe.sdk.search_replace": {
+            "blocks": [],
+            "previous_content": "PREVIOUS FILE CONTENT"
+          }
+        },
+        "content": [],
+        "structured_content": {
+          "file": "/home/user/project/auth.go",
+          "lines_changed": 1,
+          "warnings": []
+        },
+        "type": "success"
+      },
+      "status": "completed"
+    },
+    "title": "file_system.edit",
+    "toolCallId": "vGszQpZPh",
+    "turnId": "turn-0fe7758a07365587a5faf198571eb74c",
+    "type": "effect",
+    "updatedAt": 1798328143020
+  },
+  {
+    "createdAt": 1798327966979,
+    "detail": {
+      "display": {
+        "message": "vibe.todo",
+        "settledMessage": "vibe.todo",
+        "settledVerb": "Ran",
+        "statusText": "Running vibe.todo",
+        "summary": "vibe.todo",
+        "verb": "Running"
+      },
+      "input": {
+        "action": "write",
+        "todos": [
+          {
+            "id": "1",
+            "content": "Run the tests",
+            "priority": "high",
+            "status": "completed"
+          },
+          {
+            "id": "2",
+            "content": "Fix login",
+            "priority": "high",
+            "status": "in_progress"
+          },
+          {
+            "id": "3",
+            "content": "Update notes",
+            "priority": "low",
+            "status": "pending"
+          }
+        ]
+      },
+      "kind": "tool",
+      "toolName": "vibe.todo"
+    },
+    "generationStatus": "completed",
+    "id": "effect-c260df6d-e414-58e4-a1ba-b48f870d76c6",
+    "inputEntryId": "rs-18f4f179223b1aaf",
+    "relatedEntryId": null,
+    "sessionId": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+    "state": {
+      "approvalSource": "bypass",
+      "approvalType": "always",
+      "decision": "execute",
+      "display": {
+        "message": "vibe.todo",
+        "success": true
+      },
+      "output": {
+        "_meta": {
+          "approval": {
+            "approvalSource": "bypass",
+            "approvalType": "always",
+            "decision": "execute"
+          }
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"todos\": [{\"id\": \"1\", \"content\": \"Run the tests\", \"priority\": \"high\", \"status\": \"completed\"}, {\"id\": \"2\", \"content\": \"Fix login\", \"priority\": \"high\", \"status\": \"in_progress\"}, {\"id\": \"3\", \"content\": \"Update notes\", \"priority\": \"low\", \"status\": \"pending\"}]}"
+          }
+        ],
+        "structured_content": {
+          "message": "Updated 3 todos",
+          "todos": [
+            {
+              "id": "1",
+              "content": "Run the tests",
+              "priority": "high",
+              "status": "completed"
+            },
+            {
+              "id": "2",
+              "content": "Fix login",
+              "priority": "high",
+              "status": "in_progress"
+            },
+            {
+              "id": "3",
+              "content": "Update notes",
+              "priority": "low",
+              "status": "pending"
+            }
+          ],
+          "total_count": 3,
+          "verb": "Updated"
+        },
+        "type": "success"
+      },
+      "status": "completed"
+    },
+    "title": "vibe.todo",
+    "toolCallId": "vUgMhp12l",
+    "turnId": "turn-0fe7758a07365587a5faf198571eb74c",
+    "type": "effect",
+    "updatedAt": 1798327967107
+  },
+  {
+    "createdAt": 1798328764736,
+    "detail": {
+      "display": {
+        "message": "ui.ask_user_question",
+        "settledMessage": "ui.ask_user_question",
+        "settledVerb": "Ran",
+        "statusText": "Running ui.ask_user_question",
+        "summary": "ui.ask_user_question",
+        "verb": "Running"
+      },
+      "input": {
+        "questions": [
+          {
+            "header": "Hash",
+            "question": "Which hash should I use?",
+            "options": [
+              {
+                "label": "argon2",
+                "description": "Modern default"
+              },
+              {
+                "label": "bcrypt",
+                "description": "Widely supported"
+              }
+            ]
+          }
+        ]
+      },
+      "kind": "tool",
+      "toolName": "ui.ask_user_question"
+    },
+    "generationStatus": "completed",
+    "id": "effect-264d4c5d-4634-5678-acd9-d96f06e99f11",
+    "inputEntryId": "rs-18f4f179223b1aaf",
+    "relatedEntryId": null,
+    "sessionId": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+    "state": {
+      "approvalSource": "bypass",
+      "approvalType": "always",
+      "decision": "execute",
+      "display": {
+        "message": "ui.ask_user_question",
+        "success": true
+      },
+      "output": {
+        "_meta": {
+          "approval": {
+            "approvalSource": "bypass",
+            "approvalType": "always",
+            "decision": "execute"
+          }
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"answers\": [{\"answer\": \"argon2\", \"isOther\": false, \"question\": \"Which hash should I use?\"}]}"
+          }
+        ],
+        "structured_content": {
+          "answers": [
+            {
+              "answer": "argon2",
+              "isOther": false,
+              "question": "Which hash should I use?"
+            }
+          ],
+          "cancelled": false
+        },
+        "type": "success"
+      },
+      "status": "completed"
+    },
+    "title": "ui.ask_user_question",
+    "toolCallId": "ig0zILfcj",
+    "turnId": "turn-0fe7758a07365587a5faf198571eb74c",
+    "type": "effect",
+    "updatedAt": 1798328823088
+  },
+  {
+    "createdAt": 1798329618579,
+    "detail": {
+      "display": {
+        "message": "vibe.web_search",
+        "settledMessage": "vibe.web_search",
+        "settledVerb": "Ran",
+        "statusText": "Running vibe.web_search",
+        "summary": "vibe.web_search",
+        "verb": "Running"
+      },
+      "input": {
+        "query": "password hashing"
+      },
+      "kind": "tool",
+      "toolName": "vibe.web_search"
+    },
+    "generationStatus": "completed",
+    "id": "effect-142fe534-bb2b-52e6-86b9-c1fdbeba2a8c",
+    "inputEntryId": "rs-18f4f2b784bc68ef",
+    "relatedEntryId": null,
+    "sessionId": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+    "state": {
+      "approvalSource": "bypass",
+      "approvalType": "always",
+      "decision": "execute",
+      "display": {
+        "message": "vibe.web_search",
+        "success": true
+      },
+      "output": {
+        "_meta": {
+          "approval": {
+            "approvalSource": "bypass",
+            "approvalType": "always",
+            "decision": "execute"
+          }
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "<untrusted_web_content source=\"web_search\">\n{\"answer\": \"Use argon2id.\", \"query\": \"password hashing\", \"sources\": [{\"title\": \"Password [storage]\", \"url\": \"https://example.com/a\"}]}\n</untrusted_web_content>"
+          }
+        ],
+        "structured_content": {
+          "answer": "Use argon2id.",
+          "query": "password hashing",
+          "sources": [
+            {
+              "title": "Password [storage]",
+              "url": "https://example.com/a"
+            }
+          ]
+        },
+        "type": "success"
+      },
+      "status": "completed"
+    },
+    "title": "vibe.web_search",
+    "toolCallId": "qftalE84G",
+    "turnId": "turn-0fe7758a07365587a5faf198571eb74c",
+    "type": "effect",
+    "updatedAt": 1798329624613
+  },
+  {
+    "createdAt": 1798329659631,
+    "detail": {
+      "display": {
+        "message": "file_system.read_file",
+        "settledMessage": "file_system.read_file",
+        "settledVerb": "Ran",
+        "statusText": "Running file_system.read_file",
+        "summary": "file_system.read_file",
+        "verb": "Running"
+      },
+      "input": {
+        "limit": 75,
+        "offset": 45,
+        "path": "/home/user/project/internal"
+      },
+      "kind": "tool",
+      "toolName": "file_system.read_file"
+    },
+    "generationStatus": "completed",
+    "id": "effect-d93970b0-e80f-5dd0-83d2-205195b836b5",
+    "inputEntryId": "rs-18f4f2b784bc68ef",
+    "relatedEntryId": null,
+    "sessionId": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+    "state": {
+      "approvalSource": "bypass",
+      "approvalType": "always",
+      "decision": "execute",
+      "display": {
+        "message": "offset 45 is past the end of the listing",
+        "success": false
+      },
+      "error": {
+        "code": "tool_failed",
+        "details": null,
+        "message": "offset 45 is past the end of the listing"
+      },
+      "output": {
+        "_meta": {
+          "approval": {
+            "approvalSource": "bypass",
+            "approvalType": "always",
+            "decision": "execute"
+          }
+        },
+        "content": [],
+        "error": {
+          "code": "tool_failed",
+          "message": "offset 45 is past the end of the listing",
+          "retryable": false
+        },
+        "type": "failure"
+      },
+      "status": "failed"
+    },
+    "title": "file_system.read_file",
+    "toolCallId": "xpt71oDUH",
+    "turnId": "turn-0fe7758a07365587a5faf198571eb74c",
+    "type": "effect",
+    "updatedAt": 1798329659753
+  },
+  {
+    "createdAt": 1798329060858,
+    "detail": {
+      "display": {
+        "message": "read_file_path\": \"/home/user/project/auth.go\"}",
+        "settledMessage": "read_file_path\": \"/home/user/project/auth.go\"}",
+        "settledVerb": "",
+        "statusText": "read_file_path\": \"/home/user/project/auth.go\"}",
+        "summary": "read_file_path\": \"/home/user/project/auth.go\"}",
+        "verb": "Running"
+      },
+      "input": {
+        "path": "/home/user/project/auth.go"
+      },
+      "kind": "tool",
+      "toolName": "read_file_path\": \"/home/user/project/auth.go\"}"
+    },
+    "generationStatus": "completed",
+    "id": "effect-rejected-Rv5uPUwwW",
+    "inputEntryId": "rs-18f4f2b784bc68ef",
+    "relatedEntryId": null,
+    "sessionId": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+    "state": {
+      "display": {
+        "message": "unsupported top-level tool",
+        "success": false
+      },
+      "error": {
+        "code": "invalid_tool_call",
+        "details": null,
+        "message": "unsupported top-level tool"
+      },
+      "output": {
+        "content": [
+          {
+            "type": "text",
+            "text": "unsupported top-level tool"
+          }
+        ],
+        "error": {
+          "code": "invalid_tool_call",
+          "message": "unsupported top-level tool",
+          "retryable": false
+        },
+        "type": "failure"
+      },
+      "status": "failed"
+    },
+    "title": "read_file_path\": \"/home/user/project/auth.go\"}",
+    "toolCallId": "Rv5uPUwwW",
+    "turnId": "turn-0fe7758a07365587a5faf198571eb74c",
+    "type": "effect",
+    "updatedAt": 1798329060858
+  },
+  {
+    "createdAt": 1798328962195,
+    "details": {
+      "attempt": 1,
+      "summaryLength": 7913,
+      "trigger": "manual"
+    },
+    "generationStatus": "completed",
+    "id": "checkpoint-compaction-35a69bb9-f995-51e8-a73a-7592f52b3914",
+    "inputEntryId": null,
+    "kind": "compaction",
+    "message": "Context compacted",
+    "relatedEntryId": null,
+    "sessionId": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+    "turnId": null,
+    "type": "checkpoint",
+    "updatedAt": 1798328972294
+  }
+]

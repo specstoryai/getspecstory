@@ -9,163 +9,296 @@ import (
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/spi/schema"
 )
 
+// maxOutputRunes caps displayed results only; the structured output and
+// RawData stay complete.
+const maxOutputRunes = 5000
+
 // formatToolMarkdown renders a Vibe tool call's input and output as markdown.
-// Native inputs are never truncated; only displayed results are capped,
-// leaving the complete structured output and RawData available.
+// It dispatches on the full recorded name, as classifyToolType does.
 func formatToolMarkdown(tool *schema.ToolInfo) (string, string) {
-	var blocks []string
 	in := tool.Input
-	name := toolBaseName(strings.ToLower(tool.Name))
 	if failed, _ := tool.Output["is_error"].(bool); failed {
-		blocks = append(blocks, "**Error:**", renderToolOutput(tool, false))
+		blocks := []string{"**Error:**\n" + spi.CodeFence("text", spi.CapRunes(errorText(tool.Output), maxOutputRunes))}
 		if args := spi.RenderGenericJSON(in); args != "" {
 			blocks = append(blocks, "**Input:**\n"+args)
 		}
 		return "", strings.Join(blocks, "\n\n")
 	}
-	var consumed []string
+
+	var blocks, consumed []string
 	field := func(key, label, lang string) {
-		value, exists := in[key]
-		if !exists {
-			return
-		}
-		switch value.(type) {
-		case string, float64, bool, int, json.Number:
-			blocks = append(blocks, "**"+label+":**\n"+spi.CodeFence(lang, spi.StringValue(in, key)))
+		if value := spi.StringValue(in, key); value != "" {
+			blocks = append(blocks, "**"+label+":**\n"+spi.CodeFence(lang, value))
 			consumed = append(consumed, key)
 		}
 	}
 	var summary string
-	switch name {
-	case "bash", "shell", "powershell":
-		field("command", "Command", name)
+	switch tool.Name {
+	case toolBash:
+		field("command", "Command", "bash")
 		field("timeout_seconds", "Timeout (seconds)", "text")
-		if cmd, ok := in["command"].(string); ok && cmd != "" && !strings.ContainsAny(cmd, "\n\r`") {
+		if cmd := spi.StringValue(in, "command"); cmd != "" && !strings.ContainsAny(cmd, "\n\r`") {
 			summary = fmt.Sprintf("Tool use: **%s** `%s`", tool.Name, cmd)
 		}
-	case "read_file", "read":
+	case toolReadFile:
 		field("path", "Path", "text")
-		field("file_path", "Path", "text")
 		field("offset", "Offset (line)", "text")
 		field("limit", "Limit", "text")
-	case "write_file", "write", "create_file":
+	case toolWriteFile:
 		field("path", "Path", "text")
+		field("content", "Content", spi.LanguageFromPath(spi.StringValue(in, "path")))
+	case toolEdit:
 		field("file_path", "Path", "text")
-		field("content", "Content", spi.LanguageFromPath(spi.StringValue(in, "path", "file_path")))
-	case "edit":
-		field("path", "Path", "text")
-		field("file_path", "Path", "text")
-		if old, ok := in["old_string"].(string); ok {
-			if newText, ok := in["new_string"].(string); ok {
-				blocks = append(blocks, "**Edit:**\n"+spi.FormatDiffBlock(old, newText))
-				consumed = append(consumed, "old_string", "new_string")
-			}
+		oldText, hasOld := in["old_string"].(string)
+		newText, hasNew := in["new_string"].(string)
+		if hasOld && hasNew {
+			blocks = append(blocks, "**Edit:**\n"+spi.FormatDiffBlock(oldText, newText))
+			consumed = append(consumed, "old_string", "new_string")
 		}
-		if old, ok := in["old_text"].(string); ok {
-			if newText, ok := in["new_text"].(string); ok {
-				blocks = append(blocks, "**Edit:**\n"+spi.FormatDiffBlock(old, newText))
-				consumed = append(consumed, "old_text", "new_text")
-			}
+	case toolTodo:
+		if list := renderTodos(tool); list != "" {
+			blocks = append(blocks, list)
+			consumed = append(consumed, "action", "todos")
 		}
-	case "grep", "glob", "find", "search":
-		field("path", "Path", "text")
-		field("pattern", "Pattern", "text")
+	case toolWebSearch:
 		field("query", "Query", "text")
-		field("glob", "Glob", "text")
-		field("limit", "Limit", "text")
-	case "open_url", "web_search":
-		field("url", "URL", "text")
-		field("query", "Query", "text")
+	case toolAskUser:
+		if questions := renderQuestions(in); questions != "" {
+			blocks = append(blocks, questions)
+			consumed = append(consumed, "questions")
+		}
 	}
 	if extra := spi.RenderGenericJSON(in, consumed...); extra != "" {
 		blocks = append(blocks, "**Input:**\n"+extra)
 	}
-	if output := renderToolOutput(tool, true); output != "" {
+	if output := renderToolOutput(tool); output != "" {
 		blocks = append(blocks, output)
+	}
+	if status := spi.StringValue(tool.Output, "status"); status != "" {
+		line := "**Status:** " + status
+		if reason := spi.StringValue(tool.Output, "reason"); reason != "" {
+			line += " (" + reason + ")"
+		}
+		blocks = append(blocks, line)
 	}
 	return summary, strings.Join(blocks, "\n\n")
 }
 
-// renderToolOutput renders the output side of a Vibe tool call. Vibe effect
-// outputs carry a `structured_content` object with tool-specific fields (e.g.
-// `content` for read_file, `stdout`/`stderr`/`exit_code` for bash) alongside a
-// top-level `content` array and `outputText` fallback.
-func renderToolOutput(tool *schema.ToolInfo, success bool) string {
-	var blocks []string
-	var consumed []string
-	name := toolBaseName(strings.ToLower(tool.Name))
-	out := tool.Output
+// errorText returns what a failed call reported, as plain text.
+func errorText(out map[string]any) string {
+	if failure, ok := out["error"].(map[string]any); ok {
+		if message := spi.StringValue(failure, "message"); message != "" {
+			return message
+		}
+	}
+	if text := contentText(out["content"]); text != "" {
+		return text
+	}
+	return "The tool call failed without a message."
+}
 
-	// Structured content holds the tool-specific result fields.
-	if sc, ok := out["structured_content"].(map[string]any); ok {
-		if content, ok := sc["content"].(string); ok && content != "" {
-			lang := "text"
-			if success && (name == "read_file" || name == "read") {
-				lang = spi.LanguageFromPath(spi.StringValue(tool.Input, "path", "file_path"))
+// contentText joins a result's text, which Vibe records either as a string or
+// as an array of content blocks. A block of another type leaves a marker.
+func contentText(content any) string {
+	switch v := content.(type) {
+	case string:
+		return v
+	case []any:
+		var texts []string
+		for _, item := range v {
+			block, ok := item.(map[string]any)
+			if !ok {
+				continue
 			}
-			blocks = append(blocks, spi.CodeFence(lang, spi.CapRunes(content, 5000)))
-			consumed = append(consumed, "structured_content")
-		} else {
-			// Bash-style results: stdout, stderr, exit_code.
-			var rendered []string
-			if stdout, ok := sc["stdout"].(string); ok && stdout != "" {
-				blocks = append(blocks, "**stdout:**\n"+spi.CodeFence("text", spi.CapRunes(spi.SanitizeShellOutput(stdout), 5000)))
-				rendered = append(rendered, "stdout")
-			}
-			if stderr, ok := sc["stderr"].(string); ok && stderr != "" {
-				blocks = append(blocks, "**stderr:**\n"+spi.CodeFence("text", spi.CapRunes(spi.SanitizeShellOutput(stderr), 5000)))
-				rendered = append(rendered, "stderr")
-			}
-			if code, ok := sc["exit_code"]; ok {
-				blocks = append(blocks, fmt.Sprintf("**Exit code:** %v", code))
-				rendered = append(rendered, "exit_code")
-			}
-			if len(rendered) > 0 {
-				consumed = append(consumed, "structured_content")
-			} else if extra := cappedToolJSON(sc); extra != "" {
-				blocks = append(blocks, extra)
-				consumed = append(consumed, "structured_content")
+			if text := spi.StringValue(block, "text"); text != "" {
+				texts = append(texts, text)
+			} else if kind := spi.StringValue(block, "type"); kind != "" && kind != "text" {
+				texts = append(texts, "["+kind+" content]")
 			}
 		}
+		return strings.Join(texts, "\n\n")
 	}
-	// Plain-text fallback carried on the output itself.
-	if len(blocks) == 0 {
-		if content, ok := out["content"].(string); ok && content != "" {
-			if name == "bash" || name == "shell" || name == "powershell" {
-				content = spi.SanitizeShellOutput(content)
+	return ""
+}
+
+// renderToolOutput renders the result of a call that did not fail. Vibe puts
+// tool-specific fields in `structured_content` and, for some tools, repeats
+// them as text in `content`; the structured form wins so nothing shows twice.
+func renderToolOutput(tool *schema.ToolInfo) string {
+	fields, structured := tool.Output["structured_content"].(map[string]any)
+	if structured {
+		switch tool.Name {
+		case toolBash:
+			if text := renderShellOutput(fields); text != "" {
+				return text
 			}
-			blocks = append(blocks, spi.CodeFence("text", spi.CapRunes(content, 5000)))
-			consumed = append(consumed, "content")
+		case toolReadFile:
+			if content, ok := fields["content"].(string); ok {
+				if content == "" {
+					return ""
+				}
+				return spi.CodeFence(spi.LanguageFromPath(spi.StringValue(tool.Input, "path")), spi.CapRunes(content, maxOutputRunes))
+			}
+		case toolWriteFile:
+			return "" // only a byte count; the input already shows the content
+		case toolEdit:
+			if warnings, ok := fields["warnings"].([]any); ok && len(warnings) > 0 {
+				return "**Warnings:**\n" + cappedJSON(warnings)
+			}
+			return "" // only a line count; the input already shows the change
+		case toolTodo:
+			if _, ok := fields["todos"].([]any); ok {
+				return "" // the checklist above is this result
+			}
+		case toolWebSearch:
+			if text := renderSearchResult(fields); text != "" {
+				return text
+			}
+		case toolAskUser:
+			if text := renderAnswers(fields); text != "" {
+				return text
+			}
+		}
+		if len(fields) > 0 {
+			return "**Output:**\n" + cappedJSON(fields)
 		}
 	}
-	if _, ok := out["is_error"].(bool); ok {
-		consumed = append(consumed, "is_error")
+	if text := contentText(tool.Output["content"]); text != "" {
+		return spi.CodeFence("text", spi.CapRunes(spi.SanitizeShellOutput(text), maxOutputRunes))
 	}
-	if _, ok := out["type"].(string); ok {
-		consumed = append(consumed, "type")
+	return ""
+}
+
+// renderShellOutput shows both streams and anything unusual about how the
+// command ended.
+func renderShellOutput(fields map[string]any) string {
+	var blocks []string
+	for _, stream := range []string{"stdout", "stderr"} {
+		if text := strings.TrimRight(spi.StringValue(fields, stream), "\r\n"); text != "" {
+			blocks = append(blocks, "**"+stream+":**\n"+spi.CodeFence("text", spi.CapRunes(spi.SanitizeShellOutput(text), maxOutputRunes)))
+		}
 	}
-	if extra := cappedToolJSON(out, consumed...); extra != "" {
-		blocks = append(blocks, extra)
+	// `returncode` is what 3.2.8 records; Vibe's source calls it a deprecated
+	// alias of `exit_code`. Zero is worth showing only when nothing else is.
+	if code := spi.StringValue(fields, "exit_code", "returncode"); code != "" && (code != "0" || len(blocks) == 0) {
+		blocks = append(blocks, "**Exit code:** "+code)
+	}
+	if timedOut, _ := fields["timed_out"].(bool); timedOut {
+		blocks = append(blocks, "**Timed out**")
+	}
+	if truncated, _ := fields["was_truncated"].(bool); truncated {
+		blocks = append(blocks, "**Output truncated by Vibe**")
 	}
 	return strings.Join(blocks, "\n\n")
 }
 
-// cappedToolJSON renders leftover output fields as fenced JSON, capped before
-// fencing so truncation cannot remove the closing fence.
-func cappedToolJSON(values map[string]any, drop ...string) string {
-	kept := make(map[string]any, len(values))
-	for key, value := range values {
-		kept[key] = value
+// renderTodos renders the todo list as a checklist: the stored result when
+// there is one, else the list the call asked for.
+func renderTodos(tool *schema.ToolInfo) string {
+	fields, _ := tool.Output["structured_content"].(map[string]any)
+	todos, ok := fields["todos"].([]any)
+	if !ok {
+		todos, _ = tool.Input["todos"].([]any)
 	}
-	for _, key := range drop {
-		delete(kept, key)
+	var lines []string
+	for _, item := range todos {
+		todo, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		status := spi.StringValue(todo, "status")
+		line := fmt.Sprintf("- [%s] %s", spi.TodoSymbol(status), oneLine(spi.StringValue(todo, "content")))
+		if status == "cancelled" {
+			line += " (cancelled)"
+		}
+		lines = append(lines, line)
 	}
-	if len(kept) == 0 {
-		return ""
+	return strings.Join(lines, "\n")
+}
+
+// renderSearchResult renders a web search's answer and its sources as links.
+func renderSearchResult(fields map[string]any) string {
+	var blocks []string
+	if answer := spi.StringValue(fields, "answer"); answer != "" {
+		blocks = append(blocks, "**Answer:**\n"+spi.CodeFence("markdown", spi.CapRunes(answer, maxOutputRunes)))
 	}
-	data, err := json.MarshalIndent(kept, "", "  ")
+	sources, _ := fields["sources"].([]any)
+	var links []string
+	for _, item := range sources {
+		source, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		url, title := spi.StringValue(source, "url"), oneLine(spi.StringValue(source, "title"))
+		if url == "" {
+			continue
+		}
+		if title == "" {
+			title = url
+		}
+		title = strings.NewReplacer("[", "\\[", "]", "\\]").Replace(title)
+		links = append(links, fmt.Sprintf("- [%s](<%s>)", title, url))
+	}
+	if len(links) > 0 {
+		blocks = append(blocks, "**Sources:**\n"+strings.Join(links, "\n"))
+	}
+	return strings.Join(blocks, "\n\n")
+}
+
+// renderQuestions renders the questions put to the user with their options.
+func renderQuestions(in map[string]any) string {
+	questions, _ := in["questions"].([]any)
+	var blocks []string
+	for _, item := range questions {
+		question, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		lines := []string{"**Question:** " + oneLine(spi.StringValue(question, "question"))}
+		options, _ := question["options"].([]any)
+		if len(options) > 0 {
+			lines = append(lines, "") // a list needs a blank line before it
+		}
+		for _, choice := range options {
+			option, ok := choice.(map[string]any)
+			if !ok {
+				continue
+			}
+			line := "- " + oneLine(spi.StringValue(option, "label"))
+			if description := oneLine(spi.StringValue(option, "description")); description != "" {
+				line += ": " + description
+			}
+			lines = append(lines, line)
+		}
+		blocks = append(blocks, strings.Join(lines, "\n"))
+	}
+	return strings.Join(blocks, "\n\n")
+}
+
+// renderAnswers renders what the user replied, in question order.
+func renderAnswers(fields map[string]any) string {
+	if cancelled, _ := fields["cancelled"].(bool); cancelled {
+		return "**Answer:** cancelled by the user"
+	}
+	answers, _ := fields["answers"].([]any)
+	var lines []string
+	for _, item := range answers {
+		if answer, ok := item.(map[string]any); ok {
+			lines = append(lines, "**Answer:** "+oneLine(spi.StringValue(answer, "answer")))
+		}
+	}
+	return strings.Join(lines, "\n\n")
+}
+
+// oneLine collapses whitespace so a value cannot break out of a list item.
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// cappedJSON renders a value as fenced JSON, capped before fencing so
+// truncation cannot remove the closing fence.
+func cappedJSON(value any) string {
+	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return ""
 	}
-	return spi.CodeFence("json", spi.CapRunes(string(data), 5000))
+	return spi.CodeFence("json", spi.CapRunes(string(data), maxOutputRunes))
 }

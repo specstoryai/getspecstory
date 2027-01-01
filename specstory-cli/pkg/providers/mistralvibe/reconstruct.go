@@ -5,22 +5,17 @@ import (
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/spi/schema"
 )
 
-// ReconstructSession is unsupported for Mistral Vibe. The native session store
-// is a hash-chained recovery journal (journal/*.jsonl with per-record
-// sha256 chaining) plus generation checkpoints under generations/ — not a
-// plaintext transcript that can be synthesized from neutral SessionData. A
-// resumable reconstruction would have to reproduce Vibe's journal hash chain
-// and projection checkpoints, so the text-serializer approach the other
-// providers use cannot produce a session `vibe --resume` will actually load.
-// Until such a serializer exists, this provider carries the interface method
-// but declines to reconstruct.
+// ReconstructSession is not implemented for Mistral Vibe. Writing its native
+// store means producing a hash-chained journal (journal/*.jsonl) and the
+// checkpoints under generations/, which no serializer here does yet. Vibe can
+// also import older meta.json + messages.jsonl sessions on resume; that may be a
+// simpler route but is untested. See VIBE-FORMAT.md.
 func (p *Provider) ReconstructSession(data *schema.SessionData, opts spi.ReconstructOptions) (*spi.ReconstructedSession, error) {
 	return nil, spi.ErrReconstructionUnsupported
 }
 
 // NativeSessionPath is unsupported for the same reason as ReconstructSession:
-// there is no plaintext session file this provider can write that `vibe` would
-// resume from, so there is no native path to resolve.
+// this provider writes no native session, so there is no path to resolve.
 func (p *Provider) NativeSessionPath(projectPath string, filename string) (string, error) {
 	return "", spi.ErrReconstructionUnsupported
 }

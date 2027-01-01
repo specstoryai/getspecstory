@@ -200,42 +200,6 @@ func TestCwdMatchesCandidate(t *testing.T) {
 	}
 }
 
-func TestToolBaseName(t *testing.T) {
-	tests := []struct{ in, want string }{
-		{"file_system.read_file", "read_file"},
-		{"file_system.bash", "bash"},
-		{"bash", "bash"},
-		{"web_search.open_url", "open_url"},
-		{"a.b.c", "c"},
-	}
-	for _, tt := range tests {
-		if got := toolBaseName(tt.in); got != tt.want {
-			t.Errorf("toolBaseName(%q) = %q, want %q", tt.in, got, tt.want)
-		}
-	}
-}
-
-func TestClassifyToolType(t *testing.T) {
-	tests := []struct {
-		name, want string
-	}{
-		{"file_system.read_file", "read"},
-		{"file_system.write_file", "write"},
-		{"file_system.edit", "write"},
-		{"file_system.bash", "shell"},
-		{"file_system.grep", "search"},
-		{"web_search.open_url", "read"},
-		{"web_search.web_search", "search"},
-		{"todo", "task"},
-		{"some_unknown_tool", "unknown"},
-	}
-	for _, tt := range tests {
-		if got := classifyToolType(tt.name); got != tt.want {
-			t.Errorf("classifyToolType(%q) = %q, want %q", tt.name, got, tt.want)
-		}
-	}
-}
-
 func TestExtractActionID(t *testing.T) {
 	tests := []struct {
 		entryID, want string

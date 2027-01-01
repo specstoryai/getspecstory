@@ -3,6 +3,7 @@ package mistralvibe
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -286,8 +287,14 @@ func parseToAgentSession(dir, projectPath string, debugRaw bool) (*spi.AgentChat
 	if err != nil {
 		return nil, err
 	}
+	if len(data.Exchanges) == 0 {
+		return nil, nil // created but not used yet
+	}
 	if debugRaw {
-		if dErr := writeDebugRaw(data.SessionID, snapshot.records); dErr != nil {
+		// meta.json is exported first because conversion used it. It stays out
+		// of RawData, which is uploaded, because it names the local user.
+		debugRecords := append([]json.RawMessage{meta.raw}, snapshot.records...)
+		if dErr := writeDebugRaw(data.SessionID, debugRecords); dErr != nil {
 			slog.Warn("vibe: debug-raw write failed", "sessionId", data.SessionID, "path", spi.GetDebugDir(data.SessionID), "error", dErr)
 		}
 	}
@@ -295,6 +302,7 @@ func parseToAgentSession(dir, projectPath string, debugRaw bool) (*spi.AgentChat
 	var raw strings.Builder
 	for _, record := range snapshot.records {
 		raw.Write(record)
+		raw.WriteByte('\n')
 	}
 	return &spi.AgentChatSession{
 		SessionID:   data.SessionID,
@@ -389,12 +397,9 @@ func scanSessionDirRef(dir string) (ref *spi.GlobalSessionRef, err error) {
 		return nil, nil
 	}
 	ref = scanToGlobalRef(scan, dir)
-	// A session spans several files (meta.json, journal/*.jsonl, chunks/), and
-	// appending to a journal file does not move the session directory's own
-	// mtime. Fingerprint the combined journal size and newest mtime — the same
-	// on-disk signature the watcher uses — so reindex notices appends instead of
-	// treating the session as unchanged.
-	if stamp, sErr := newestJournalStamp(dir); sErr == nil && stamp.size > 0 {
+	// Appending to a journal file does not move the session directory's own
+	// mtime, so fingerprint the files the session spans, as the watcher does.
+	if stamp, sErr := sessionStamp(dir); sErr == nil {
 		ref.Fingerprint = &spi.SessionFingerprint{Size: stamp.size, Mtime: stamp.mtime.UnixMilli()}
 	}
 	return ref, nil

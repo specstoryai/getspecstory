@@ -115,10 +115,10 @@ func TestParseFixtureSession(t *testing.T) {
 			if msg.Tool == nil {
 				continue
 			}
-			switch toolBaseName(msg.Tool.Name) {
-			case "read_file":
+			switch msg.Tool.Name {
+			case toolReadFile:
 				readTool = msg.Tool
-			case "edit":
+			case toolEdit:
 				editTool = msg.Tool
 			}
 		}

@@ -66,6 +66,8 @@ type sessionMeta struct {
 		ActiveModel string `json:"active_model"`
 		ModelName   string `json:"model_name"`
 	} `json:"config"`
+
+	raw json.RawMessage // the file as read, for the debug export
 }
 
 // readSessionMeta reads and parses the meta.json of the session directory dir.
@@ -79,6 +81,7 @@ func readSessionMeta(dir string) (*sessionMeta, error) {
 	if err := json.Unmarshal(data, &meta); err != nil {
 		return nil, fmt.Errorf("vibe: parsing %s: %w", path, err)
 	}
+	meta.raw = data
 	return &meta, nil
 }
 
@@ -133,17 +136,15 @@ func projectCandidates(projectPath string) ([]string, error) {
 }
 
 // cwdMatchesCandidate reports whether a session's recorded cwd matches one of
-// the project's candidate working-directory forms.
+// the project's candidate working-directory forms. The recorded path is compared
+// as recorded, never resolved against today's disk: the directory may be gone
+// or replaced. Windows paths ignore case.
 func cwdMatchesCandidate(cwd string, candidates []string) bool {
 	if cwd == "" {
 		return false
 	}
-	canonical, err := spi.GetCanonicalPath(cwd)
-	if err != nil {
-		canonical = cwd
-	}
 	for _, c := range candidates {
-		if cwd == c || canonical == c {
+		if cwd == c || (filepath.VolumeName(c) != "" && strings.EqualFold(cwd, c)) {
 			return true
 		}
 	}

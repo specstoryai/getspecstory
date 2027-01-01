@@ -2,6 +2,7 @@ package mistralvibe
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"strings"
 	"time"
@@ -12,7 +13,7 @@ import (
 
 // sessionData maps the replayed journal snapshot into the unified
 // schema.SessionData. Entries are grouped into exchanges by turnId (a new user
-// message starts a new turn); within a turn, entries are ordered by createdAt.
+// message starts a new turn), in the order Vibe's own history holds them.
 func (snapshot *sessionSnapshot) sessionData(sessionDir, projectPath string) (*schema.SessionData, error) {
 	meta := snapshot.meta
 	if meta == nil {
@@ -85,7 +86,7 @@ func isoFromMillis(ms int64) string {
 // A user message starts a new exchange; assistant messages, reasoning, and
 // tool-call effects append to the current exchange.
 func (snapshot *sessionSnapshot) buildExchanges(model string) []schema.Exchange {
-	entries := snapshot.orderedEntries()
+	usage := newUsageAssigner(snapshot)
 	var exchanges []schema.Exchange
 	var current *schema.Exchange
 	commit := func() {
@@ -93,7 +94,7 @@ func (snapshot *sessionSnapshot) buildExchanges(model string) []schema.Exchange 
 			exchanges = append(exchanges, *current)
 		}
 	}
-	for _, e := range entries {
+	for _, e := range snapshot.entries {
 		switch e.Type {
 		case entryMessage:
 			switch e.Role {
@@ -113,12 +114,27 @@ func (snapshot *sessionSnapshot) buildExchanges(model string) []schema.Exchange 
 					current.ExchangeID = e.ID
 				}
 			case roleAssistant:
-				current = snapshot.appendAssistant(current, e, model)
+				current = appendAgentMessage(current, e, model, textContentParts(e.Content), usage)
+			default:
+				slog.Warn("vibe: skipping message with an unknown role", "role", e.Role, "entryId", e.ID)
 			}
 		case entryReasoning:
-			current = snapshot.appendReasoning(current, e, model)
+			if strings.TrimSpace(e.Text) != "" {
+				parts := []schema.ContentPart{{Type: schema.ContentTypeThinking, Text: e.Text}}
+				current = appendAgentMessage(current, e, model, parts, usage)
+			}
 		case entryEffect:
-			current = snapshot.appendEffect(current, e, model)
+			current = appendEffect(current, e, model, usage)
+		case entryAgentResult:
+			// A subagent's final answer, as its parent received it. It is not
+			// this session's model output, so it carries no model.
+			parts := []schema.ContentPart{{Type: schema.ContentTypeText, Text: agentResultText(e)}}
+			current = appendAgentMessage(current, e, "", parts, usage)
+		case entryCheckpoint, entryNotice, entryCallback:
+			// Status lines (compaction, rewind, hooks, approvals), not
+			// conversation. A question's answer is on its tool call.
+		default:
+			slog.Warn("vibe: skipping unknown history entry type", "type", e.Type, "entryId", e.ID)
 		}
 	}
 	commit()
@@ -140,52 +156,39 @@ func ensureExchange(current *schema.Exchange, e *projectionEntry) *schema.Exchan
 	return current
 }
 
-// appendAssistant appends an assistant message entry to the current exchange.
-func (snapshot *sessionSnapshot) appendAssistant(current *schema.Exchange, e *projectionEntry, model string) *schema.Exchange {
-	parts := textContentParts(e.Content)
+// appendAgentMessage appends a text or thinking message to the current exchange.
+func appendAgentMessage(current *schema.Exchange, e *projectionEntry, model string, parts []schema.ContentPart, usage *usageAssigner) *schema.Exchange {
 	if len(parts) == 0 {
 		return current
 	}
 	current = ensureExchange(current, e)
-	msg := schema.Message{
+	current.Messages = append(current.Messages, schema.Message{
 		ID:        e.ID,
 		Timestamp: isoFromMillis(e.CreatedAt),
 		Role:      schema.RoleAgent,
 		Model:     model,
 		Content:   parts,
-		Usage:     snapshot.usageForEntry(e),
-	}
-	current.Messages = append(current.Messages, msg)
+		Usage:     usage.take(e),
+	})
 	current.EndTime = isoFromMillis(e.UpdatedAt)
 	return current
 }
 
-// appendReasoning appends a reasoning entry to the current exchange as a
-// thinking content part on an agent message.
-func (snapshot *sessionSnapshot) appendReasoning(current *schema.Exchange, e *projectionEntry, model string) *schema.Exchange {
-	if strings.TrimSpace(e.Text) == "" {
-		return current
+// agentResultText renders how a subagent's turn ended.
+func agentResultText(e *projectionEntry) string {
+	outcome, _ := e.Outcome.(string)
+	text := fmt.Sprintf("Subagent `%s` %s", e.AgentPath, outcome)
+	for _, detail := range []string{e.Message, e.Output} {
+		if strings.TrimSpace(detail) != "" {
+			text += "\n\n" + detail
+		}
 	}
-	current = ensureExchange(current, e)
-	msg := schema.Message{
-		ID:        e.ID,
-		Timestamp: isoFromMillis(e.CreatedAt),
-		Role:      schema.RoleAgent,
-		Model:     model,
-		Content: []schema.ContentPart{{
-			Type: schema.ContentTypeThinking,
-			Text: e.Text,
-		}},
-		Usage: snapshot.usageForEntry(e),
-	}
-	current.Messages = append(current.Messages, msg)
-	current.EndTime = isoFromMillis(e.UpdatedAt)
-	return current
+	return text
 }
 
 // appendEffect appends a tool-call (effect) entry to the current exchange as an
 // agent message carrying a ToolInfo.
-func (snapshot *sessionSnapshot) appendEffect(current *schema.Exchange, e *projectionEntry, model string) *schema.Exchange {
+func appendEffect(current *schema.Exchange, e *projectionEntry, model string, usage *usageAssigner) *schema.Exchange {
 	if e.Detail == nil || e.Detail.ToolName == "" {
 		return current
 	}
@@ -202,35 +205,44 @@ func (snapshot *sessionSnapshot) appendEffect(current *schema.Exchange, e *proje
 	if e.ToolCallID == "" {
 		tool.UseID = e.ID
 	}
-	msg := schema.Message{
+	current.Messages = append(current.Messages, schema.Message{
 		ID:        e.ID,
 		Timestamp: isoFromMillis(e.CreatedAt),
 		Role:      schema.RoleAgent,
 		Model:     model,
 		Tool:      tool,
-	}
-	current.Messages = append(current.Messages, msg)
+		Usage:     usage.take(e),
+	})
 	current.EndTime = isoFromMillis(e.UpdatedAt)
 	return current
 }
 
-// usageForEntry finds the token usage recorded for the action that produced
-// this entry. Assistant message ids embed the action id
-// ("assistant-<action_id>") and reasoning ids embed it too
-// ("reasoning-<action_id>-<n>").
-func (snapshot *sessionSnapshot) usageForEntry(e *projectionEntry) *schema.Usage {
-	if len(snapshot.usage) == 0 {
-		return nil
-	}
+// usageAssigner hands out each action's token usage once. One LLM call can
+// produce reasoning, text, and several tool calls, and statistics sum usage
+// across messages, so repeating it would count the same call several times.
+type usageAssigner struct {
+	snapshot *sessionSnapshot
+	assigned map[string]bool
+}
+
+func newUsageAssigner(snapshot *sessionSnapshot) *usageAssigner {
+	return &usageAssigner{snapshot: snapshot, assigned: make(map[string]bool)}
+}
+
+// take returns the usage of the action behind this entry the first time that
+// action is seen, and nil afterwards. It is also nil when Vibe has deleted the
+// journal record: checkpoints do not keep per-call usage, and the session total
+// in meta.json cannot be attributed to individual messages.
+func (a *usageAssigner) take(e *projectionEntry) *schema.Usage {
 	actionID := extractActionID(e.ID)
 	if actionID == "" {
+		actionID = a.snapshot.callAction[e.ToolCallID]
+	}
+	if actionID == "" || a.assigned[actionID] {
 		return nil
 	}
-	u, ok := snapshot.usage[actionID]
-	if !ok {
-		return nil
-	}
-	return mapUsage(u)
+	a.assigned[actionID] = true
+	return mapUsage(a.snapshot.usage[actionID])
 }
 
 // extractActionID recovers the action UUID embedded in an entry id of the form
@@ -279,35 +291,55 @@ func buildUserMessage(e *projectionEntry) *schema.Message {
 	}
 }
 
-// textContentParts converts entry content blocks to schema ContentParts,
-// keeping only non-empty text blocks.
+// textContentParts converts entry content blocks to schema ContentParts. The
+// schema holds text only, so an attachment leaves a marker: dropping it could
+// drop a whole user turn. The attachment itself stays in RawData.
 func textContentParts(blocks []contentPart) []schema.ContentPart {
 	var parts []schema.ContentPart
 	for _, b := range blocks {
-		if b.Type == "text" && b.Text != "" {
-			parts = append(parts, schema.ContentPart{Type: schema.ContentTypeText, Text: b.Text})
+		text := b.Text
+		if b.Type != "text" && text == "" {
+			text = "[" + b.Type + " attachment]"
+		}
+		if text != "" {
+			parts = append(parts, schema.ContentPart{Type: schema.ContentTypeText, Text: text})
 		}
 	}
 	return parts
 }
 
 // buildToolOutput constructs the ToolInfo.Output map from an effect entry's
-// final state.
+// final state. A call without a finished result keeps its status, so it cannot
+// be mistaken for a success.
 func buildToolOutput(state *effectState) map[string]any {
-	out := map[string]any{}
-	if state.Output != nil {
-		for k, v := range state.Output {
+	fields, isObject := state.Output.(map[string]any)
+	out := make(map[string]any, len(fields)+2)
+	if !isObject && state.Output != nil {
+		out["structured_content"] = map[string]any{"result": state.Output}
+	}
+	for k, v := range fields {
+		// _meta is Vibe's approval bookkeeping plus, on edits, a full copy of
+		// the file before the change. RawData keeps it.
+		if k != "_meta" {
 			out[k] = v
 		}
 	}
 	if state.OutputText != "" {
 		out["content"] = state.OutputText
 	}
-	if status, ok := out["type"].(string); ok {
-		out["is_error"] = status == "error"
+	outputType, _ := out["type"].(string)
+	failed := state.Status == "failed" || outputType == "failure"
+	if failed || outputType != "" {
+		out["is_error"] = failed
 	}
-	if len(out) == 0 && state.Status != "" {
+	if state.Error != nil && out["error"] == nil {
+		out["error"] = map[string]any{"message": state.Error.Message}
+	}
+	if state.Status != "" && state.Status != "completed" {
 		out["status"] = state.Status
+	}
+	if state.Reason != "" {
+		out["reason"] = state.Reason
 	}
 	return out
 }
@@ -337,15 +369,13 @@ func enrichToolMessages(exchanges []schema.Exchange, workspaceRoot string) {
 // built-in tools. Unknown tools remain generic until their path semantics are
 // known.
 func extractPathHints(name string, input map[string]any, workspaceRoot string) []string {
-	switch toolBaseName(name) {
-	case "read_file", "write_file", "edit", "grep", "glob", "ls", "find":
-		if path, ok := input["path"].(string); ok && path != "" {
+	switch name {
+	case toolReadFile, toolWriteFile, toolEdit:
+		// Reads and writes record `path`, edits record `file_path`.
+		if path := spi.StringValue(input, "path", "file_path"); path != "" {
 			return []string{spi.NormalizePath(path, workspaceRoot)}
 		}
-		if path, ok := input["file_path"].(string); ok && path != "" {
-			return []string{spi.NormalizePath(path, workspaceRoot)}
-		}
-	case "bash":
+	case toolBash:
 		if command, ok := input["command"].(string); ok {
 			return spi.ExtractShellPathHints(command, workspaceRoot, workspaceRoot)
 		}
@@ -353,28 +383,41 @@ func extractPathHints(name string, input map[string]any, workspaceRoot string) [
 	return nil
 }
 
-// toolBaseName strips the dot-qualified group prefix from a Vibe tool name:
-// "file_system.read_file" -> "read_file", "bash" -> "bash".
-func toolBaseName(name string) string {
-	if idx := strings.LastIndex(name, "."); idx >= 0 {
-		return name[idx+1:]
-	}
-	return name
-}
+// Tools with their own rendering, spelled as sessions record them.
+const (
+	toolReadFile  = "file_system.read_file"
+	toolWriteFile = "file_system.write_file"
+	toolEdit      = "file_system.edit"
+	toolBash      = "file_system.bash"
+	toolTodo      = "vibe.todo"
+	toolWebSearch = "vibe.web_search"
+	toolAskUser   = "ui.ask_user_question"
+)
 
-// classifyToolType maps Vibe tool names to the schema tool-type taxonomy.
+// classifyToolType maps Vibe tool names to the schema tool-type taxonomy. The
+// names are the inventory in testdata/tools.txt. Matching the full recorded
+// name matters: MCP tools use the same "group.tool" form, so `notion.search`
+// must not be taken for one of Vibe's own tools.
 func classifyToolType(name string) string {
-	switch toolBaseName(strings.ToLower(name)) {
-	case "read_file", "read", "ls", "open_url":
+	switch name {
+	case toolReadFile, "vibe.web_fetch", "connector_web_search.open_url":
 		return schema.ToolTypeRead
-	case "write_file", "write", "edit", "create_file":
+	case toolWriteFile, toolEdit:
 		return schema.ToolTypeWrite
-	case "bash", "shell", "powershell":
+	case toolBash, "process.start":
 		return schema.ToolTypeShell
-	case "grep", "glob", "find", "search", "web_search":
+	case toolWebSearch, "connector_web_search.web_search":
 		return schema.ToolTypeSearch
-	case "todo", "todo_write", "todo_read", "tasklist", "task_manager":
+	case toolTodo:
 		return schema.ToolTypeTask
+	case toolAskUser, "skill.read", "self.wait", "self.sleep",
+		"process.output", "process.write", "process.list", "process.stop",
+		"agents.list_configs", "agents.list", "agents.spawn", "agents.send_message", "agents.interrupt",
+		"vibe.cron", "vibe.unified_harness_scratchpad",
+		"vibe.get_goal", "vibe.create_goal", "vibe.update_goal",
+		"vibe.attach_pull_request", "vibe.detach_pull_request",
+		"vibe.set_pr_auto_fix", "vibe.set_pr_archive_on_merge", "vibe.set_pr_auto_merge":
+		return schema.ToolTypeGeneric
 	default:
 		return schema.ToolTypeUnknown
 	}
@@ -420,7 +463,7 @@ func scanVibeSession(dir string) (*vibeSessionScan, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, e := range snapshot.orderedEntries() {
+	for _, e := range snapshot.entries {
 		if e.Type != entryMessage || e.Role != roleUser {
 			continue
 		}

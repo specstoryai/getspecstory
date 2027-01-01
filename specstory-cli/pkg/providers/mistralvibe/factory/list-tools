@@ -1,19 +1,24 @@
 #!/usr/bin/env bash
 # Enumerate Mistral Vibe's tool inventory, for TOOL-AUDIT.
 #
-# Source: the harness's own declaration. Vibe puts no tool list on its headless
-# output stream, but it records one in the session journal: the first
-# `core_input` record carries `checkpoint_capabilities.tool_groups`, the tool
-# catalog the harness configured for the session. That record is written at
-# session start, before the first model call, so the inventory is read from
-# the harness rather than asked of the model and spends no quota. Auth is still
-# needed for the session to start: MISTRAL_API_KEY must be set (fail-fast
-# below), and the turn's outcome is reported on stderr as a credential health
-# check.
+# Sources: the harness's own declarations, never the model's account of them.
+#   1. The runtime's built-in tools (file_system.*, process.*, agents.*, ...),
+#      from the table in the installed package, without its deprecated names.
+#   2. The tools Vibe adds per session (vibe.*, connectors), from the first
+#      `core_input` record of a headless run's journal.
+# Names are printed as sessions record them: "<group>.<tool>".
+#
+# Limits: the built-in table is what the runtime can name, not proof that each
+# tool is enabled, and tools offered only in the interactive UI (for example
+# ui.ask_user_question) are missing from a headless run.
+#
+# MISTRAL_API_KEY must be set for the session to start. The turn sends one short
+# prompt, and a failed turn fails the script: connector tools are only offered
+# to a working login, so the list would be partial.
 #
 # Run this in an empty throwaway directory under an isolated $HOME (the
-# caller's job — no user settings, no MCP servers, no plugins), so the only
-# session in the store is the one this script starts.
+# caller's job: no user settings, MCP servers, or plugins). It refuses to run
+# if $HOME already holds Vibe sessions, and never deletes any.
 #
 # Factory SPI contract: print the raw tool list, one name per line, to stdout
 # and exit 0. Non-zero exit means enumeration failed — never an empty or
@@ -21,55 +26,60 @@
 # under $HOME/.vibe for diagnosis.
 set -euo pipefail
 vibe="$HOME/.local/bin/vibe"
-[ -x "$vibe" ] || vibe=$(command -v vibe || true)
-if [ -z "$vibe" ] || [ ! -x "$vibe" ]; then
-  echo "list-tools: vibe binary not found (expected $HOME/.local/bin/vibe)" >&2
-  exit 1
-fi
+python="$HOME/.local/share/mistral-vibe/bin/python"
+for file in "$vibe" "$python"; do
+  [ -x "$file" ] || { echo "list-tools: $file not found; run factory/install first" >&2; exit 1; }
+done
 [ -n "${MISTRAL_API_KEY:-}" ] || { echo "list-tools: MISTRAL_API_KEY is not set" >&2; exit 1; }
 
-rm -rf "$HOME/.vibe/logs/session/unified"
+export VIBE_HOME="$HOME/.vibe" VIBE_ENABLE_UPDATE_CHECKS=false
+store="$VIBE_HOME/logs/session/unified"
+if [ -n "$(ls -A "$store" 2>/dev/null)" ]; then
+  echo "list-tools: $store already holds sessions; use a fresh \$HOME" >&2
+  exit 1
+fi
+
 status=0
 timeout 120 "$vibe" -p "Reply with exactly the word OK." --output text \
   < /dev/null > turn.log 2>&1 || status=$?
-
-# Find the session journal this run created and extract the tool names from
-# the first core_input record's checkpoint_capabilities.tool_groups.
-journal=$(find "$HOME/.vibe/logs/session/unified" -name '*.jsonl' -path '*/journal/*' 2>/dev/null | sort | head -1)
-if [ -z "$journal" ]; then
-  echo "list-tools: no session journal written (vibe exit $status)" >&2
+if [ "$status" -ne 0 ]; then
+  # Without a working login the account's connector tools are not offered, so
+  # the catalog would be incomplete.
+  echo "list-tools: the turn failed (exit $status)" >&2
   head -c 600 turn.log >&2
   exit 1
 fi
 
-tools=$(python3 - "$journal" <<'PY'
-import json, sys
-path = sys.argv[1]
-with open(path) as f:
-    for line in f:
-        try:
-            rec = json.loads(line)
-        except Exception:
-            continue
-        if rec.get("type") != "core_input":
-            continue
-        caps = (rec.get("payload") or {}).get("checkpoint_capabilities") or {}
-        names = []
-        for group in caps.get("tool_groups") or []:
-            for tool in group.get("tools") or []:
-                name = tool.get("name")
-                if name:
-                    names.append(name)
-        if names:
-            print("\n".join(names))
-        break
-PY
+if ! "$python" -I - "$store" <<'PY'
+import json, pathlib, sys
+from mistralai_vibe_local_harness.protocol import (
+    DEPRECATED_RUNTIME_BUILTIN_TOOL_NAMES as deprecated,
+    RUNTIME_BUILTIN_TOOL_NAMES as builtin,
 )
 
-if [ -z "$tools" ]; then
-  echo "list-tools: no core_input tool catalog in $journal (vibe exit $status)" >&2
+def session_tools(store):
+    for journal in sorted(pathlib.Path(store).glob("*/journal/*.jsonl")):
+        with journal.open(encoding="utf-8") as lines:
+            for line in lines:
+                record = json.loads(line)
+                if record.get("type") != "core_input":
+                    continue
+                capabilities = record["payload"].get("checkpoint_capabilities") or {}
+                names = {
+                    f"{group['name']}.{tool['name']}"
+                    for group in capabilities.get("tool_groups") or []
+                    for tool in group.get("tools") or []
+                }
+                if names:
+                    return names
+    sys.exit("list-tools: no session tool catalog was recorded")
+
+builtin = set(builtin) - set(deprecated)
+if not builtin:
+    sys.exit("list-tools: the runtime's built-in tool table is empty")
+print("\n".join(sorted(builtin | session_tools(sys.argv[1]))))
+PY
+then
   head -c 600 turn.log >&2
   exit 1
 fi
-echo "turn exit: $status" >&2
-printf '%s\n' "$tools"

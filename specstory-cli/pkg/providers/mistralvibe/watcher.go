@@ -48,7 +48,7 @@ type vibeWatcher struct {
 	candidates []string // project path candidates for filtering
 	callback   func(*spi.AgentChatSession)
 	debugRaw   bool
-	stamps     map[string]fileStamp // session dir -> newest journal stamp
+	stamps     map[string]fileStamp // session dir -> signature of its files
 	pending    map[string]time.Time // session dir -> debounce deadline
 	watched    map[string]bool      // directories currently registered with fs
 	cancel     context.CancelFunc
@@ -134,12 +134,14 @@ func startProjectWatcher(projectPath string) (*vibeWatcher, error) {
 		stamps: make(map[string]fileStamp), pending: make(map[string]time.Time),
 		watched: make(map[string]bool), cancel: cancel, done: make(chan struct{}),
 	}
-	if err := w.ensureWatch(); err != nil {
+	// Baseline first: a write that lands while the watches are being registered
+	// then differs from it, and the worker's opening reconciliation emits it.
+	if err := w.recordBaseline(); err != nil {
 		cancel()
 		_ = fs.Close()
 		return nil, err
 	}
-	if err := w.recordBaseline(); err != nil {
+	if err := w.ensureWatch(); err != nil {
 		cancel()
 		_ = fs.Close()
 		return nil, err
@@ -157,7 +159,8 @@ func startProjectWatcher(projectPath string) (*vibeWatcher, error) {
 }
 
 // ensureWatch registers the sessions root and the journal directory of every
-// project session discovered so far. Missing ancestors are followed until an
+// recently active project session. An older session needs no watch: the
+// periodic reconciliation notices when it is resumed. Missing ancestors are followed until an
 // existing directory is found.
 func (w *vibeWatcher) ensureWatch() error {
 	if err := w.watchDir(w.root); err != nil {
@@ -167,12 +170,21 @@ func (w *vibeWatcher) ensureWatch() error {
 	if err != nil {
 		return err
 	}
+	cutoff := spi.WatchWindowCutoff(time.Now())
 	for _, dir := range dirs {
 		meta, err := readSessionMeta(dir)
 		if err != nil || !cwdMatchesCandidate(metaCwd(meta), w.candidates) {
 			continue
 		}
-		if err := w.watchDir(filepath.Join(dir, "journal")); err != nil {
+		journalDir := filepath.Join(dir, "journal")
+		if stamp, err := sessionStamp(dir); err != nil || stamp.mtime.Before(cutoff) {
+			if w.watched[journalDir] {
+				_ = w.fs.Remove(journalDir)
+				delete(w.watched, journalDir)
+			}
+			continue
+		}
+		if err := w.watchDir(journalDir); err != nil {
 			slog.Debug("vibe: cannot watch journal dir", "dir", dir, "error", err)
 		}
 	}
@@ -211,7 +223,7 @@ func (w *vibeWatcher) watchDir(dir string) error {
 	return nil
 }
 
-// recordBaseline snapshots the current journal stamps of every project session
+// recordBaseline snapshots the current stamps of every project session
 // so pre-existing history is not republished on startup.
 func (w *vibeWatcher) recordBaseline() error {
 	dirs, err := listSessionDirs()
@@ -223,10 +235,7 @@ func (w *vibeWatcher) recordBaseline() error {
 		if err != nil || !cwdMatchesCandidate(metaCwd(meta), w.candidates) {
 			continue
 		}
-		stamp, err := newestJournalStamp(dir)
-		if errors.Is(err, os.ErrNotExist) || stamp.size == 0 {
-			continue
-		}
+		stamp, err := sessionStamp(dir)
 		if err != nil {
 			return err
 		}
@@ -235,20 +244,23 @@ func (w *vibeWatcher) recordBaseline() error {
 	return nil
 }
 
-// newestJournalStamp returns the combined size and newest mtime across a
-// session's journal files.
-func newestJournalStamp(sessionDir string) (fileStamp, error) {
+// sessionStamp returns the combined size and newest mtime of the files that
+// decide a session's content: its metadata, the CURRENT checkpoint pointer, and
+// the journal. Checkpoint files are immutable and reached through CURRENT, so
+// they need no stamp of their own.
+func sessionStamp(sessionDir string) (fileStamp, error) {
 	files, err := journalFiles(sessionDir)
 	if err != nil {
 		return fileStamp{}, err
 	}
+	files = append(files, filepath.Join(sessionDir, "meta.json"), filepath.Join(sessionDir, "CURRENT"))
 	var stamp fileStamp
 	for _, path := range files {
 		info, err := os.Stat(path)
+		if errors.Is(err, os.ErrNotExist) {
+			continue // not checkpointed yet, or rotated away since the listing
+		}
 		if err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				continue
-			}
 			return fileStamp{}, err
 		}
 		stamp.size += info.Size()
@@ -335,12 +347,6 @@ func (w *vibeWatcher) handleEvent(event fsnotify.Event) {
 	if strings.HasSuffix(event.Name, ".jsonl") && filepath.Base(filepath.Dir(event.Name)) == "journal" {
 		sessionDir := filepath.Dir(filepath.Dir(event.Name))
 		w.pending[sessionDir] = time.Now().Add(vibeDebounceDelay)
-		return
-	}
-	// meta.json changed (title, cwd): re-evaluate the session directory.
-	if filepath.Base(event.Name) == "meta.json" {
-		sessionDir := filepath.Dir(event.Name)
-		w.pending[sessionDir] = time.Now().Add(vibeDebounceDelay)
 	}
 }
 
@@ -366,15 +372,9 @@ func (w *vibeWatcher) reconcileDue(now time.Time) error {
 		if !cwdMatchesCandidate(metaCwd(meta), w.candidates) {
 			continue
 		}
-		stamp, err := newestJournalStamp(dir)
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
+		stamp, err := sessionStamp(dir)
 		if err != nil {
 			return err
-		}
-		if stamp.size == 0 {
-			continue
 		}
 		if previous, seen := w.stamps[dir]; seen && previous == stamp {
 			continue
@@ -405,9 +405,9 @@ func (w *vibeWatcher) emitSession(dir string, stamp fileStamp) {
 		slog.Debug("WatchAgent: vibe session is not ready", "dir", dir, "error", err)
 		return
 	}
-	if chat == nil {
-		return
-	}
 	w.stamps[dir] = stamp
+	if chat == nil {
+		return // no conversation yet; the next write changes the stamp
+	}
 	spi.DeliverSession(providerName, w.callback, chat)
 }

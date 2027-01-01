@@ -42,6 +42,16 @@ func newTestWatcher(t *testing.T, projectPath string, cb func(*spi.AgentChatSess
 	}
 }
 
+// canonicalTempDir returns a temp dir spelled as Vibe would record it.
+func canonicalTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := spi.GetCanonicalPath(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 // touchJournal appends a byte to a session's journal so its on-disk signature
 // (combined size) changes, simulating a write the watcher must notice.
 func touchJournal(t *testing.T, sessionDir string) {
@@ -163,5 +173,139 @@ func TestWatcher_WatchDirFollowsExistingAncestor(t *testing.T) {
 	}
 	if len(fake.added) != 1 || fake.added[0] != existing {
 		t.Errorf("watched %v, want the nearest existing ancestor %s", fake.added, existing)
+	}
+}
+
+// startTestWatcher runs the real watcher, event loop included.
+func startTestWatcher(t *testing.T, project string) (*vibeWatcher, chan string) {
+	t.Helper()
+	delivered := make(chan string, 16)
+	SetWatcherCallback(func(s *spi.AgentChatSession) { delivered <- s.SessionID })
+	t.Cleanup(ClearWatcherCallback)
+	w, err := startProjectWatcher(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { stopWatcher(w) })
+	return w, delivered
+}
+
+// The running loop publishes a session created after startup, in a store that
+// did not exist when the watcher started.
+func TestWatcher_RunEmitsNewSession(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv(envVibeHome, home)
+	project := canonicalTempDir(t)
+	_, delivered := startTestWatcher(t, project)
+	seedSession(t, home, fixtureSessionID, project)
+	select {
+	case id := <-delivered:
+		if id != fixtureSessionID {
+			t.Errorf("delivered %q", id)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the new session was never delivered")
+	}
+}
+
+// Stopping drains a write that no event has reported yet, and stopping with
+// nothing pending publishes nothing.
+func TestWatcher_StopDrainsOnlyPendingWrites(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv(envVibeHome, home)
+	project := canonicalTempDir(t)
+	dir := seedSession(t, home, fixtureSessionID, project)
+
+	w, delivered := startTestWatcher(t, project)
+	stopWatcher(w)
+	if len(delivered) != 0 {
+		t.Fatalf("%d sessions delivered with nothing pending", len(delivered))
+	}
+
+	w, delivered = startTestWatcher(t, project)
+	touchJournal(t, dir)
+	stopWatcher(w)
+	if len(delivered) != 1 {
+		t.Errorf("%d sessions delivered at shutdown, want 1", len(delivered))
+	}
+}
+
+// A title change touches only meta.json and must still be noticed.
+func TestWatcher_MetadataChangeIsEmitted(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv(envVibeHome, home)
+	project := canonicalTempDir(t)
+	dir := seedSession(t, home, fixtureSessionID, project)
+	var delivered int
+	w := newTestWatcher(t, project, func(*spi.AgentChatSession) { delivered++ })
+	if err := w.recordBaseline(); err != nil {
+		t.Fatal(err)
+	}
+	later := time.Now().Add(time.Minute)
+	if err := os.Chtimes(filepath.Join(dir, "meta.json"), later, later); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.reconcile(); err != nil {
+		t.Fatal(err)
+	}
+	if delivered != 1 {
+		t.Errorf("delivered %d times, want 1", delivered)
+	}
+}
+
+// A session that cannot be read is retried rather than marked as seen.
+func TestWatcher_UnreadableSessionIsRetried(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv(envVibeHome, home)
+	project := canonicalTempDir(t)
+	dir := seedSession(t, home, fixtureSessionID, project)
+	var delivered int
+	w := newTestWatcher(t, project, func(*spi.AgentChatSession) { delivered++ })
+	current := filepath.Join(dir, "CURRENT")
+	if err := os.WriteFile(current, []byte(`{"generation":"missing"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.reconcile(); err != nil {
+		t.Fatal(err)
+	}
+	if _, seen := w.stamps[dir]; seen || delivered != 0 {
+		t.Fatalf("unreadable session was accepted (delivered %d)", delivered)
+	}
+	if err := os.Remove(current); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.reconcile(); err != nil {
+		t.Fatal(err)
+	}
+	if delivered != 1 {
+		t.Errorf("delivered %d times after recovery, want 1", delivered)
+	}
+}
+
+// Only recently active sessions hold a filesystem watch.
+func TestWatcher_OldSessionsAreNotWatched(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv(envVibeHome, home)
+	project := canonicalTempDir(t)
+	dir := seedSession(t, home, fixtureSessionID, project)
+	w := newTestWatcher(t, project, nil)
+	if err := w.ensureWatch(); err != nil {
+		t.Fatal(err)
+	}
+	journal := filepath.Join(dir, "journal")
+	if !w.watched[journal] {
+		t.Fatal("an active session is not watched")
+	}
+	old := time.Now().AddDate(-1, 0, 0)
+	for _, path := range []string{filepath.Join(dir, "meta.json"), filepath.Join(journal, "0000000000000001.jsonl")} {
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.ensureWatch(); err != nil {
+		t.Fatal(err)
+	}
+	if w.watched[journal] {
+		t.Error("an inactive session is still watched")
 	}
 }

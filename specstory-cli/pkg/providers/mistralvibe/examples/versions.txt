@@ -1,0 +1,3 @@
+vibe --version: vibe 3.2.8
+specstory: built from the feat/vibe-cli-support branch
+OS: Linux x86_64

@@ -1,0 +1,37 @@
+# Mistral Vibe 3.2.8 tool inventory, Linux x86_64, default configuration, no MCP servers or plugins.
+# Names are spelled as sessions record them. Built-in tools come from RUNTIME_BUILTIN_TOOL_NAMES (minus the deprecated
+# names) in the installed mistralai_vibe_local_harness package, provided tools from vibe/app_server/_unified_tool_projection.py.
+# This is what Vibe can name, not what every session enables. See ../examples/TOOL-AUDIT.md for what was exercised.
+agents.interrupt
+agents.list
+agents.list_configs
+agents.send_message
+agents.spawn
+connector_web_search.open_url
+connector_web_search.web_search
+file_system.bash
+file_system.edit
+file_system.read_file
+file_system.write_file
+process.list
+process.output
+process.start
+process.stop
+process.write
+self.sleep
+self.wait
+skill.read
+ui.ask_user_question
+vibe.attach_pull_request
+vibe.create_goal
+vibe.cron
+vibe.detach_pull_request
+vibe.get_goal
+vibe.set_pr_archive_on_merge
+vibe.set_pr_auto_fix
+vibe.set_pr_auto_merge
+vibe.todo
+vibe.unified_harness_scratchpad
+vibe.update_goal
+vibe.web_fetch
+vibe.web_search

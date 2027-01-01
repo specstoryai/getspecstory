@@ -31,7 +31,7 @@ func TestFormatToolMarkdown_Dispatch(t *testing.T) {
 		{
 			name: "edit renders a diff block",
 			tool: &schema.ToolInfo{Name: "file_system.edit", Type: schema.ToolTypeWrite,
-				Input: map[string]any{"path": "auth.go", "old_string": "return false", "new_string": "return validate()"}},
+				Input: map[string]any{"file_path": "auth.go", "old_string": "return false", "new_string": "return validate()"}},
 			wantKey: "Edit:",
 		},
 		{

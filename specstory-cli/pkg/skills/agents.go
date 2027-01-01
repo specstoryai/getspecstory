@@ -64,10 +64,11 @@ type hostPaths struct {
 	configHome string // $XDG_CONFIG_HOME or ~/.config
 	codexHome  string // $CODEX_HOME or ~/.codex
 	claudeHome string // $CLAUDE_CONFIG_DIR or ~/.claude
+	vibeHome   string // $VIBE_HOME or ~/.vibe
 }
 
 // resolveHostPaths reads the environment the same way npx skills does, honoring the same
-// overrides the rest of this CLI already respects (CODEX_HOME, CLAUDE_CONFIG_DIR).
+// overrides the rest of this CLI already respects (CODEX_HOME, CLAUDE_CONFIG_DIR, VIBE_HOME).
 func resolveHostPaths() hostPaths {
 	home, _ := os.UserHomeDir()
 	configHome := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME"))
@@ -82,7 +83,11 @@ func resolveHostPaths() hostPaths {
 	if claudeHome == "" {
 		claudeHome = filepath.Join(home, ".claude")
 	}
-	return hostPaths{home: home, configHome: configHome, codexHome: codexHome, claudeHome: claudeHome}
+	vibeHome := strings.TrimSpace(os.Getenv("VIBE_HOME"))
+	if vibeHome == "" {
+		vibeHome = filepath.Join(home, ".vibe")
+	}
+	return hostPaths{home: home, configHome: configHome, codexHome: codexHome, claudeHome: claudeHome, vibeHome: vibeHome}
 }
 
 // buildRegistry constructs the agent table for the given host paths. This is a pragmatic
@@ -120,14 +125,14 @@ func buildRegistry(p hostPaths) []Agent {
 			GlobalDir: filepath.Join(p.configHome, "goose", "skills"), ConfigDir: filepath.Join(p.configHome, "goose")},
 		{Name: "kilocode", DisplayName: "Kilo Code", ProjectDir: filepath.Join(".kilocode", "skills"),
 			GlobalDir: filepath.Join(p.home, ".kilocode", "skills"), ConfigDir: filepath.Join(p.home, ".kilocode")},
+		{Name: "mistral-vibe", DisplayName: "Mistral Vibe", ProjectDir: canonicalRel,
+			GlobalDir: filepath.Join(p.home, ".agents", "skills"), ConfigDir: p.vibeHome},
 		{Name: "opencode", DisplayName: "OpenCode", ProjectDir: canonicalRel,
 			GlobalDir: filepath.Join(p.configHome, "opencode", "skills"), ConfigDir: filepath.Join(p.configHome, "opencode")},
 		{Name: "pi", DisplayName: "Pi", ProjectDir: filepath.Join(".pi", "skills"),
 			GlobalDir: filepath.Join(p.home, ".pi", "agent", "skills"), ConfigDir: filepath.Join(p.home, ".pi", "agent")},
 		{Name: "qwen-code", DisplayName: "Qwen Code", ProjectDir: filepath.Join(".qwen", "skills"),
 			GlobalDir: filepath.Join(p.home, ".qwen", "skills"), ConfigDir: filepath.Join(p.home, ".qwen")},
-		{Name: "vibe", DisplayName: "Mistral Vibe", ProjectDir: canonicalRel,
-			GlobalDir: filepath.Join(p.home, ".vibe", "skills"), ConfigDir: filepath.Join(p.home, ".vibe")},
 		{Name: "roo", DisplayName: "Roo Code", ProjectDir: filepath.Join(".roo", "skills"),
 			GlobalDir: filepath.Join(p.home, ".roo", "skills"), ConfigDir: filepath.Join(p.home, ".roo")},
 		{Name: "windsurf", DisplayName: "Windsurf", ProjectDir: filepath.Join(".windsurf", "skills"),
