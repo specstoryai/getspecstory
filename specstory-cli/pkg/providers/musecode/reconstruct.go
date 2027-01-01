@@ -45,7 +45,7 @@ func (p *Provider) ReconstructSession(data *schema.SessionData, opts spi.Reconst
 	workspaceRoot := spi.ResolveWorkspaceRoot(opts, data)
 
 	newID := uuid.NewString()
-	baseMicros := time.Now().UTC().UnixMicro()
+	baseMicros := spi.ReconstructStart(len(turns)).UnixMicro()
 
 	var buf bytes.Buffer
 	encoder := json.NewEncoder(&buf)

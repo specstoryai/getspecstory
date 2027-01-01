@@ -1,5 +1,11 @@
 # Specstory CLI Changelog
 
+## Unreleased
+
+### 🐛 Bug Fixes
+
+- After you resume another agent's session in Claude Code or Gemini CLI with `specstory resume`, your new messages now appear at the end of the saved history. Previously they could appear in the middle of the earlier conversation, because its rebuilt messages were dated in the future. Sessions resumed into other agents no longer get future dates either. Sessions resumed before this fix are not changed.
+
 ## v2.17.1 2026-12-28
 
 ### 🐛 Bug Fixes

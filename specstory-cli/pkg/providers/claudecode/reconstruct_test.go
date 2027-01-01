@@ -4,9 +4,11 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/spi"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/spi/schema"
@@ -126,6 +128,44 @@ func TestReconstructSession_Chain(t *testing.T) {
 			t.Errorf("record %d parentUuid = %v, want %q", i, parent, prev)
 		}
 		prev, _ = r.Data["uuid"].(string)
+	}
+}
+
+// TestReconstructSession_LiveTurnsSortLast continues a rebuilt session the way Claude Code
+// does, appending a turn stamped with the current time, and expects it at the end.
+func TestReconstructSession_LiveTurnsSortLast(t *testing.T) {
+	out, err := NewProvider().ReconstructSession(reconstructSampleData(), spi.ReconstructOptions{WorkspaceRoot: "/tmp/proj"})
+	if err != nil {
+		t.Fatalf("ReconstructSession: %v", err)
+	}
+	records := parseClaudeJSONL(t, out.Content)
+	live, err := json.Marshal(map[string]any{
+		"type": "user", "uuid": "live-turn", "parentUuid": records[len(records)-1].Data["uuid"],
+		"sessionId": out.SessionID, "cwd": "/tmp/proj", "timestamp": spi.RFC3339Millis(time.Now().UTC()),
+		"message": map[string]any{"role": "user", "content": "A new question."},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	content := append(append([]byte{}, out.Content...), append(live, '\n')...)
+	if err := os.WriteFile(filepath.Join(dir, out.Filename), content, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	parser := NewJSONLParser()
+	if err := parser.ParseProjectSessions(dir, true); err != nil {
+		t.Fatalf("ParseProjectSessions: %v", err)
+	}
+	session := parser.FindSession(out.SessionID)
+	if session == nil {
+		t.Fatal("rebuilt session not found")
+	}
+	if len(session.Records) != len(records)+1 {
+		t.Fatalf("got %d records, want %d", len(session.Records), len(records)+1)
+	}
+	if last := session.Records[len(session.Records)-1].Data["uuid"]; last != "live-turn" {
+		t.Errorf("last record is %v, want the live turn", last)
 	}
 }
 

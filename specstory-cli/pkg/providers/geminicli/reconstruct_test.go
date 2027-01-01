@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/spi"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/spi/schema"
@@ -74,6 +75,40 @@ func TestReconstructSession_RoundTrip(t *testing.T) {
 		if actual[i] != expected[i] {
 			t.Errorf("turn %d mismatch:\n got: %+v\nwant: %+v", i, actual[i], expected[i])
 		}
+	}
+}
+
+// TestReconstructSession_LiveTurnsSortLast continues a rebuilt session the way Gemini
+// does, adding a message stamped with the current time, and expects it at the end.
+func TestReconstructSession_LiveTurnsSortLast(t *testing.T) {
+	out, err := NewProvider().ReconstructSession(reconstructSampleData(), spi.ReconstructOptions{WorkspaceRoot: "/tmp/proj"})
+	if err != nil {
+		t.Fatalf("ReconstructSession: %v", err)
+	}
+	var native map[string]any
+	if err := json.Unmarshal(out.Content, &native); err != nil {
+		t.Fatal(err)
+	}
+	native["messages"] = append(native["messages"].([]any), map[string]any{
+		"id": "live-turn", "timestamp": spi.RFC3339Millis(time.Now().UTC()),
+		"type": "user", "content": []map[string]any{{"text": "A new question."}},
+	})
+	content, err := json.Marshal(native)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), out.Filename)
+	if err := os.WriteFile(path, content, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	session, err := ParseSessionFile(path)
+	if err != nil {
+		t.Fatalf("ParseSessionFile: %v", err)
+	}
+	normalizeGeminiSession(session)
+	if last := session.Messages[len(session.Messages)-1].ID; last != "live-turn" {
+		t.Errorf("last message is %q, want the live turn", last)
 	}
 }
 

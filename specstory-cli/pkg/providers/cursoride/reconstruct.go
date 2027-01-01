@@ -60,7 +60,7 @@ func (p *Provider) ReconstructSession(data *schema.SessionData, opts spi.Reconst
 	}
 
 	newID := uuid.NewString()
-	nowMs := time.Now().UnixMilli()
+	startMs := spi.ReconstructStart(len(turns)).UnixMilli()
 
 	// Build one bubble per flattened turn.
 	bubbles := make([]ComposerConversation, len(turns))
@@ -71,8 +71,8 @@ func (p *Provider) ReconstructSession(data *schema.SessionData, opts spi.Reconst
 		if turn.Role == schema.RoleUser {
 			bubbleType = cursorBubbleTypeUser
 		}
-		tsMs := float64(nowMs + int64(i)*1000)
-		createdAt := time.UnixMilli(nowMs + int64(i)*1000).UTC().Format(time.RFC3339Nano)
+		tsMs := float64(startMs + int64(i)*1000)
+		createdAt := time.UnixMilli(startMs + int64(i)*1000).UTC().Format(time.RFC3339Nano)
 		bubbles[i] = ComposerConversation{
 			BubbleID:    bubbleID,
 			Type:        bubbleType,
@@ -112,8 +112,8 @@ func (p *Provider) ReconstructSession(data *schema.SessionData, opts spi.Reconst
 		"isAgentic":   true,
 		"unifiedMode": "agent", // string at composer level (int on bubbles)
 		// Timestamps
-		"createdAt":     nowMs,
-		"lastUpdatedAt": nowMs + int64(len(turns))*1000,
+		"createdAt":     startMs,
+		"lastUpdatedAt": startMs + int64(len(turns))*1000,
 		// workspaceIdentifier associates this session with its workspace so Cursor's Agent
 		// sidebar shows it under the right project. Without this field Cursor ignores the session.
 		"workspaceIdentifier": map[string]interface{}{
@@ -206,8 +206,8 @@ func (p *Provider) ReconstructSession(data *schema.SessionData, opts spi.Reconst
 	regMeta := ComposerHeadMeta{
 		ComposerID:    newID,
 		Name:          spi.ResumedSessionTitle(data),
-		CreatedAt:     nowMs,
-		LastUpdatedAt: nowMs + int64(len(turns))*1000,
+		CreatedAt:     startMs,
+		LastUpdatedAt: startMs + int64(len(turns))*1000,
 		WorkspaceID:   workspace.ID,
 	}
 	// Write to the global composer.composerHeaders (ItemTable) — the sidebar source for

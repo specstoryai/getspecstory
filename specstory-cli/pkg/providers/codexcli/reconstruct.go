@@ -44,7 +44,7 @@ func (p *Provider) ReconstructSession(data *schema.SessionData, opts spi.Reconst
 		newID = v7.String()
 	}
 
-	base := time.Now().UTC()
+	base := spi.ReconstructStart(len(turns))
 
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)

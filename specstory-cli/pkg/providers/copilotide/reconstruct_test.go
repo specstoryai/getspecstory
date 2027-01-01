@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/specstoryai/getspecstory/specstory-cli/internal/testutil"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/vscode"
@@ -186,6 +187,9 @@ func TestReconstructSession_RoundTrip(t *testing.T) {
 	}
 	if entry.Timing.Created == 0 || entry.LastMessageDate < entry.Timing.Created {
 		t.Errorf("index timing inconsistent: created=%d lastMessageDate=%d", entry.Timing.Created, entry.LastMessageDate)
+	}
+	if now := time.Now().UnixMilli(); entry.LastMessageDate > now {
+		t.Errorf("lastMessageDate is %d ms in the future", entry.LastMessageDate-now)
 	}
 }
 
