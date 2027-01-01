@@ -1,4 +1,4 @@
-Live session (session-3.2.10/)
+Live sessions (session-3.2.10/)
 vibe --version: vibe 3.2.10
 specstory: dev build of the feat/vibe-cli-support branch
 

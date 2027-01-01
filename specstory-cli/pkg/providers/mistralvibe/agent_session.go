@@ -3,6 +3,7 @@ package mistralvibe
 import (
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"strings"
 	"time"
@@ -201,6 +202,10 @@ func appendEffect(current *schema.Exchange, e *projectionEntry, model string, us
 	}
 	if e.State != nil {
 		tool.Output = buildToolOutput(e.State)
+		// Vibe names a new subagent beside the call, not in its result.
+		if e.Detail.AgentName != "" {
+			tool.Output[agentNameKey] = e.Detail.AgentName
+		}
 	}
 	if e.ToolCallID == "" {
 		tool.UseID = e.ID
@@ -324,6 +329,11 @@ func buildToolOutput(state *effectState) map[string]any {
 			out[k] = v
 		}
 	}
+	// Tool discovery records its result without the envelope every other tool uses.
+	if state.Status == "completed" && len(fields) > 0 && fields["type"] == nil &&
+		fields["content"] == nil && fields["structured_content"] == nil {
+		out = map[string]any{"structured_content": maps.Clone(out)}
+	}
 	if state.OutputText != "" {
 		out["content"] = state.OutputText
 	}
@@ -392,7 +402,11 @@ const (
 	toolTodo      = "vibe.todo"
 	toolWebSearch = "vibe.web_search"
 	toolAskUser   = "ui.ask_user_question"
+	toolDiscovery = "search_tool_functions" // the runtime's own; the one name without a group
 )
+
+// agentNameKey is where a tool's normalized output carries the subagent it started.
+const agentNameKey = "agent_name"
 
 // classifyToolType maps Vibe tool names to the schema tool-type taxonomy. The
 // names are the inventory in testdata/tools.txt. Matching the full recorded
@@ -411,7 +425,7 @@ func classifyToolType(name string) string {
 		return schema.ToolTypeSearch
 	case toolTodo:
 		return schema.ToolTypeTask
-	case toolAskUser, "skill.read", "self.wait", "self.sleep",
+	case toolAskUser, toolDiscovery, "skill.read", "self.wait", "self.sleep",
 		"process.output", "process.write", "process.list", "process.stop",
 		"agents.list_configs", "agents.list", "agents.spawn", "agents.send_message", "agents.interrupt",
 		"vibe.cron", "vibe.unified_harness_scratchpad", "vibe.compact_context", "vibe.enter_worktree",

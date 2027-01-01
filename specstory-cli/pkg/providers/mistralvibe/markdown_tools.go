@@ -3,6 +3,7 @@ package mistralvibe
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/spi"
@@ -25,6 +26,10 @@ func formatToolMarkdown(tool *schema.ToolInfo) (string, string) {
 		return "", strings.Join(blocks, "\n\n")
 	}
 
+	if layout, ok := toolLayouts[tool.Name]; ok {
+		return "", joinBlocks(renderLayout(tool, layout), statusLine(tool.Output))
+	}
+
 	var blocks, consumed []string
 	field := func(key, label, lang string) {
 		if value := spi.StringValue(in, key); value != "" {
@@ -36,6 +41,7 @@ func formatToolMarkdown(tool *schema.ToolInfo) (string, string) {
 	switch tool.Name {
 	case toolBash:
 		field("command", "Command", "bash")
+		field("description", "Description", "text")
 		field("timeout_seconds", "Timeout (seconds)", "text")
 		if cmd := spi.StringValue(in, "command"); cmd != "" && !strings.ContainsAny(cmd, "\n\r`") {
 			summary = fmt.Sprintf("Tool use: **%s** `%s`", tool.Name, cmd)
@@ -74,14 +80,24 @@ func formatToolMarkdown(tool *schema.ToolInfo) (string, string) {
 	if output := renderToolOutput(tool); output != "" {
 		blocks = append(blocks, output)
 	}
-	if status := spi.StringValue(tool.Output, "status"); status != "" {
-		line := "**Status:** " + status
-		if reason := spi.StringValue(tool.Output, "reason"); reason != "" {
-			line += " (" + reason + ")"
-		}
-		blocks = append(blocks, line)
+	return summary, joinBlocks(strings.Join(blocks, "\n\n"), statusLine(tool.Output))
+}
+
+// statusLine describes a call that did not complete, such as a cancelled one.
+func statusLine(out map[string]any) string {
+	status := spi.StringValue(out, "status")
+	if status == "" {
+		return ""
 	}
-	return summary, strings.Join(blocks, "\n\n")
+	if reason := spi.StringValue(out, "reason"); reason != "" {
+		return "**Status:** " + status + " (" + reason + ")"
+	}
+	return "**Status:** " + status
+}
+
+// joinBlocks separates the non-empty blocks with a blank line.
+func joinBlocks(blocks ...string) string {
+	return strings.Join(slices.DeleteFunc(blocks, func(b string) bool { return b == "" }), "\n\n")
 }
 
 // errorText returns what a failed call reported, as plain text.

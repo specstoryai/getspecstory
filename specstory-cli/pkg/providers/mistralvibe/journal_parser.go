@@ -122,9 +122,10 @@ type contentPart struct {
 
 // effectDetail describes a tool-call (effect) entry's static detail.
 type effectDetail struct {
-	Kind     string                 `json:"kind"`
-	ToolName string                 `json:"toolName"`
-	Input    map[string]interface{} `json:"input"`
+	Kind      string                 `json:"kind"`
+	ToolName  string                 `json:"toolName"`
+	Input     map[string]interface{} `json:"input"`
+	AgentName string                 `json:"agentName"` // agents.spawn
 }
 
 // effectState carries a tool-call entry's evolving state. On completion it

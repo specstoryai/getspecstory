@@ -2,6 +2,7 @@
 # Names are spelled as sessions record them. Built-in tools come from RUNTIME_BUILTIN_TOOL_NAMES (minus the deprecated
 # names) in the installed mistralai_vibe_local_harness package, provided tools from VIBE_PROVIDED_TOOL_NAMES in
 # vibe/app_server/_provided_tools.py and the labels and projectors in vibe/app_server/_unified_tool_projection.py.
+# search_tool_functions is the runtime's tool lookup, named in mistralai_vibe_local_harness/vibe/_projection.py.
 # Every 3.2.8 name is still present. This is what Vibe can name, not what every session enables.
 # See ../examples/TOOL-AUDIT.md for what was exercised.
 agents.interrupt
@@ -23,6 +24,7 @@ process.output
 process.start
 process.stop
 process.write
+search_tool_functions
 self.sleep
 self.wait
 skill.read

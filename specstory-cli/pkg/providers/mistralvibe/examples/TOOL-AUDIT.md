@@ -1,10 +1,14 @@
 # Mistral Vibe Tool Audit
 
-## Live session, Vibe 3.2.10
+Tested with Vibe 3.2.10 and 3.2.8 on Linux x86_64, default configuration, no MCP servers or plugins, model `mistral-5-0-flash`. `versions.txt` has the version banners.
 
-Environment: Linux x86_64, default configuration, no MCP servers or plugins, model `mistral-5-0-flash`.
+## Live sessions, Vibe 3.2.10
 
-`session-3.2.10/session.md` was written by `specstory run vibe`, and `session-3.2.10/session-data.json` by `specstory sync vibe --debug-raw`. The session asked for each step by name rather than asking Vibe to enumerate its tools, so it is not the full enumeration session the provider guide describes. All 12 tool calls appear once, in order, each with its own result.
+The files are in `session-3.2.10/`. The Markdown is what SpecStory writes for each session, and the JSON comes from `specstory sync vibe --debug-raw`. In each session every tool call appears once, in order, with its own result.
+
+### Basic tools
+
+`session.md` and `session-data.json`.
 
 | Tool | Markdown line | Grade | Data line | Comment |
 | --- | --- | --- | --- | --- |
@@ -22,6 +26,58 @@ Environment: Linux x86_64, default configuration, no MCP servers or plugins, mod
 | `vibe.todo` | 296 | formatted | 714 | checklist, all done |
 
 The last two questions in the file were asked after resuming the session.
+
+### Tool test
+
+`tool-test.md` and `tool-test-data.json`. The prompt asked for each tool by name.
+
+| Tool | Markdown line | Grade | Data line | Comment |
+| --- | --- | --- | --- | --- |
+| `search_tool_functions` | 40 | formatted | 59 | mode and number of tools found; Vibe does not record the search text |
+| `search_tool_functions` | 55 | formatted | 93 | mode and number of tools found; Vibe does not record the search text |
+| `search_tool_functions` | 70 | formatted | 127 | mode and number of tools found; Vibe does not record the search text |
+| `search_tool_functions` | 91 | formatted | 173 | mode and number of tools found; Vibe does not record the search text |
+| `process.start` | 106 | formatted | 207 | command, process ID and status |
+| `process.output` | 128 | formatted | 244 | terminal output and process status |
+| `process.write` | 152 | formatted | 289 | text sent |
+| `process.output` | 173 | formatted | 327 | terminal output and process status |
+| `process.list` | 198 | formatted | 372 | bullet per process |
+| `process.stop` | 211 | formatted | 412 | process and final status |
+| `process.output` | 228 | formatted | 449 | terminal output and process status |
+| `search_tool_functions` | 251 | formatted | 506 | mode and number of tools found; Vibe does not record the search text |
+| `search_tool_functions` | 266 | formatted | 540 | mode and number of tools found; Vibe does not record the search text |
+| `agents.list_configs` | 281 | formatted | 574 | bullet per agent type |
+| `agents.spawn` | 294 | formatted | 611 | type, task and the name of the started subagent |
+| `search_tool_functions` | 320 | formatted | 659 | mode and number of tools found; Vibe does not record the search text |
+| `search_tool_functions` | 335 | formatted | 693 | mode and number of tools found; Vibe does not record the search text |
+| `agents.list` | 356 | formatted | 739 | bullet per agent |
+| `agents.send_message` | 369 | formatted | 778 | agent and message |
+| `agents.interrupt` | 387 | formatted | 814 | agent and reason |
+| `search_tool_functions` | 408 | formatted | 867 | mode and number of tools found; Vibe does not record the search text |
+| `self.sleep` | 423 | formatted | 907 | duration |
+| `search_tool_functions` | 440 | formatted | 960 | mode and number of tools found; Vibe does not record the search text |
+| `search_tool_functions` | 455 | formatted | 1000 | mode and number of tools found; Vibe does not record the search text |
+| `connector_web_search.open_url` | 470 | formatted | 1040 | URL, title and page text |
+| `vibe.unified_harness_scratchpad` | 502 | formatted | 1091 | action, path and content |
+| `vibe.unified_harness_scratchpad` | 525 | formatted | 1143 | action, path and content |
+| `vibe.create_goal` | 557 | formatted | 1206 | objective and status |
+| `vibe.get_goal` | 576 | formatted | 1266 | objective, status and usage |
+| `vibe.cron` | 601 | formatted | 1341 | action, schedule and result |
+| `vibe.cron` | 626 | formatted | 1401 | action, schedule and result |
+| `vibe.cron` | 643 | formatted | 1459 | action, schedule and result |
+| `vibe.update_goal` | 692 | formatted | 1530 | new status and usage |
+
+The subagent's two turns are shown as text after the calls. Its own conversation is a separate session that is not exported.
+
+### Compaction
+
+`compaction.md` and `compaction-data.json`. The conversation from before the compaction is kept.
+
+| Tool | Markdown line | Grade | Data line | Comment |
+| --- | --- | --- | --- | --- |
+| `file_system.bash` | 21 | formatted | 47 | command, description and stdout |
+| `vibe.unified_harness_scratchpad` | 46 | formatted | 78 | action, path and content |
+| `vibe.compact_context` | 95 | formatted | 178 | instructions and result |
 
 ## Captured session, Vibe 3.2.8
 
@@ -43,56 +99,32 @@ The records are in `../testdata/checkpointed-3.2.8`. They come from a real sessi
 
 ## Not exercised
 
-`../testdata/tools.txt` lists every tool Vibe 3.2.10 can name. The tools below were not called in either session. They use generic JSON rendering, and their success and failure output has not been checked.
+`../testdata/tools.txt` lists every tool Vibe 3.2.10 can name. These were not called in any session, so they use generic JSON rendering and their output has not been checked:
 
-Offered to the live session as provided tools, but not called:
-
-- `connector_web_search.open_url`
-- `vibe.attach_pull_request`
-- `vibe.compact_context`
-- `vibe.create_goal`
-- `vibe.cron`
-- `vibe.detach_pull_request`
-- `vibe.get_goal`
-- `vibe.unified_harness_scratchpad`
-- `vibe.update_goal`
-
-Built in to the runtime. They need a session that uses skills, background processes, or subagents:
-
-- `agents.interrupt`
-- `agents.list`
-- `agents.list_configs`
-- `agents.send_message`
-- `agents.spawn`
-- `process.list`
-- `process.output`
-- `process.start`
-- `process.stop`
-- `process.write`
-- `self.sleep`
-- `self.wait`
-- `skill.read`
-
-Known to Vibe but not among the live session's provided tools. They depend on other Vibe features or settings, or on a signed-in account:
-
-- `connector_web_search.finance_search`
-- `connector_web_search.news_search`
-- `connector_web_search.weather_search`
-- `connector_web_search.web_search`
-- `vibe.archive_sessions`
-- `vibe.enter_worktree`
-- `vibe.list_projects`
-- `vibe.list_sessions`
-- `vibe.mark_sessions_seen`
-- `vibe.move_to_project`
-- `vibe.pin_sessions`
-- `vibe.read_session`
-- `vibe.rename_session`
-- `vibe.request_answer`
-- `vibe.restore_sessions`
-- `vibe.send_to_session`
-- `vibe.set_pr_archive_on_merge`
-- `vibe.set_pr_auto_fix`
-- `vibe.set_pr_auto_merge`
-- `vibe.start_session`
-- `vibe.web_fetch`
+| Tool | Reason |
+| --- | --- |
+| `connector_web_search.finance_search` | not offered; another connector capability |
+| `connector_web_search.news_search` | not offered; another connector capability |
+| `connector_web_search.weather_search` | not offered; another connector capability |
+| `connector_web_search.web_search` | not offered; another connector capability |
+| `self.wait` | asked for, but not offered to the session |
+| `skill.read` | asked for, but not offered to the session |
+| `vibe.archive_sessions` | not offered; needs Vibe's multi-session, project, or worktree features |
+| `vibe.attach_pull_request` | changes pull requests |
+| `vibe.detach_pull_request` | changes pull requests |
+| `vibe.enter_worktree` | not offered; needs Vibe's multi-session, project, or worktree features |
+| `vibe.list_projects` | not offered; needs Vibe's multi-session, project, or worktree features |
+| `vibe.list_sessions` | not offered; needs Vibe's multi-session, project, or worktree features |
+| `vibe.mark_sessions_seen` | not offered; needs Vibe's multi-session, project, or worktree features |
+| `vibe.move_to_project` | not offered; needs Vibe's multi-session, project, or worktree features |
+| `vibe.pin_sessions` | not offered; needs Vibe's multi-session, project, or worktree features |
+| `vibe.read_session` | not offered; needs Vibe's multi-session, project, or worktree features |
+| `vibe.rename_session` | not offered; needs Vibe's multi-session, project, or worktree features |
+| `vibe.request_answer` | not offered; needs Vibe's multi-session, project, or worktree features |
+| `vibe.restore_sessions` | not offered; needs Vibe's multi-session, project, or worktree features |
+| `vibe.send_to_session` | not offered; needs Vibe's multi-session, project, or worktree features |
+| `vibe.set_pr_archive_on_merge` | changes pull requests |
+| `vibe.set_pr_auto_fix` | changes pull requests |
+| `vibe.set_pr_auto_merge` | changes pull requests |
+| `vibe.start_session` | not offered; needs Vibe's multi-session, project, or worktree features |
+| `vibe.web_fetch` | not offered; `connector_web_search.open_url` was offered instead |

@@ -333,13 +333,107 @@ func TestToolInventorySweep(t *testing.T) {
 			t.Errorf("classifyToolType(%q) = %q, want %q", name, got, want)
 		}
 	}
-	if seen != 50 {
-		t.Errorf("inventory lists %d tools, want 50", seen)
+	if seen != 51 {
+		t.Errorf("inventory lists %d tools, want 51", seen)
 	}
 	// MCP tools share the group.tool form and must not be taken for Vibe's own.
 	for _, name := range []string{"notion.search", "github.edit", "bash", ""} {
 		if got := classifyToolType(name); got != schema.ToolTypeUnknown {
 			t.Errorf("classifyToolType(%q) = %q, want unknown", name, got)
 		}
+	}
+}
+
+// effects-3.2.10.jsonl holds native tool-call entries from live 3.2.10 sessions, one per
+// tool and action. Each must read as fields, with no raw JSON left over.
+func TestObservedToolsRenderAsFields(t *testing.T) {
+	want := map[string][]string{
+		"search_tool_functions":                 {"**Mode:** best_match", "**Tools found:** 6"},
+		"process.start":                         {"**Command:**\n```bash\nsh -c 'echo ready;", "**Process:** process-", "**Process status:** running"},
+		"process.output start":                  {"**From:** start", "**Output:**\n```text\nready\n```"},
+		"process.output":                        {"**From byte:** 7", "hello\ngot hello"},
+		"process.write":                         {"**Text:**\n```text\nhello\n"},
+		"process.list":                          {"(running): `sh -c 'echo ready;"},
+		"process.stop":                          {"**Process status:** stopped"},
+		"agents.list_configs":                   {"- explore: Read-only subagent"},
+		"agents.spawn":                          {"**Type:** generic", "Reply with exactly PONG", "**Started:** pong-test"},
+		"agents.list":                           {"- pong-test: idle"},
+		"agents.send_message":                   {"**Agent:** /root/pong-test", "Count slowly"},
+		"agents.interrupt":                      {"**Reason:** Tool test requested"},
+		"self.sleep":                            {"**Seconds:** 2"},
+		"connector_web_search.open_url":         {"**URL:** https://example.com", "**Title:** Example Domain", "documentation examples"},
+		"vibe.unified_harness_scratchpad write": {"**Path:** tool-test-note.txt", "**Result:** Wrote"},
+		"vibe.unified_harness_scratchpad read":  {"**Action:** read", "scratchpad write and read"},
+		"vibe.create_goal":                      {"**Objective:** finish the tool test", "**Goal status:** active"},
+		"vibe.get_goal":                         {"**Objective:** finish the tool test", "**Tokens used:** 34989"},
+		"vibe.update_goal":                      {"**New status:** complete", "**Goal status:** complete"},
+		"vibe.cron schedule":                    {"**Every (seconds):** 3600", "**Result:** Scheduled loop", "(every 3600 seconds): Tool test reminder"},
+		"vibe.cron list":                        {"**Result:** Listed 1"},
+		"vibe.cron cancel":                      {"**Schedule:** 73b40b04", "**Result:** Cancelled"},
+		"vibe.compact_context":                  {"Preserve the remembered word", "**Result:** The context will be compacted"},
+		"file_system.bash":                      {"**Description:**\n```text\nRun requested echo", "before-compaction"},
+	}
+	file, err := os.Open(filepath.Join("testdata", "effects-3.2.10.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = file.Close() }()
+	scanner := bufio.NewScanner(file)
+	scanner.Buffer(nil, 1<<20)
+	for scanner.Scan() {
+		var entry projectionEntry
+		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
+			t.Fatal(err)
+		}
+		key := entry.Detail.ToolName
+		for _, field := range []string{"action", "from"} {
+			if value := spi.StringValue(entry.Detail.Input, field); value != "" {
+				key += " " + value
+			}
+		}
+		exchange := appendEffect(nil, &entry, "", &usageAssigner{snapshot: &sessionSnapshot{}, assigned: map[string]bool{}})
+		_, md := formatToolMarkdown(exchange.Messages[0].Tool)
+		if strings.Contains(md, "```json") {
+			t.Errorf("%s: raw JSON left in:\n%s", key, md)
+		}
+		for _, text := range want[key] {
+			if !strings.Contains(md, text) {
+				t.Errorf("%s: missing %q in:\n%s", key, text, md)
+			}
+		}
+		if want[key] == nil {
+			t.Errorf("no expectation for %s", key)
+		}
+		delete(want, key)
+	}
+	for key := range want {
+		t.Errorf("no recorded call for %s", key)
+	}
+}
+
+// A layout must not swallow what it does not know, a failure, or an interrupted call.
+func TestLayoutKeepsTheUnexpected(t *testing.T) {
+	tests := []struct {
+		name string
+		tool schema.ToolInfo
+		want []string
+	}{
+		{"new fields", schema.ToolInfo{Name: "process.stop", Input: map[string]any{"force": true},
+			Output: map[string]any{"structured_content": map[string]any{"signal": "SIGKILL"}}}, []string{`"force": true`, `"signal": "SIGKILL"`}},
+		{"nested value in a plain field", schema.ToolInfo{Name: "self.sleep", Input: map[string]any{"seconds": map[string]any{"min": 1}}}, []string{`"min": 1`}},
+		{"cancelled", schema.ToolInfo{Name: "self.sleep", Output: map[string]any{"status": "cancelled", "reason": "user"}}, []string{"**Status:** cancelled (user)"}},
+		{"failed", schema.ToolInfo{Name: "process.stop", Output: map[string]any{"is_error": true, "content": "no such process"}}, []string{"**Error:**", "no such process"}},
+		{"text only", schema.ToolInfo{Name: "process.stop", Output: map[string]any{"content": "plain text"}}, []string{"plain text"}},
+		{"empty list", schema.ToolInfo{Name: "process.list", Output: map[string]any{"structured_content": map[string]any{"processes": []any{}}}}, []string{"None"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, md := formatToolMarkdown(&tt.tool)
+			for _, text := range tt.want {
+				if !strings.Contains(md, text) {
+					t.Errorf("missing %q in:\n%s", text, md)
+				}
+			}
+		})
 	}
 }

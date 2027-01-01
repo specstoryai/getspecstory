@@ -1,6 +1,6 @@
 # Mistral Vibe CLI session format
 
-The supported baseline is **`vibe 3.2.8`**, verified on Linux x86_64. Record types, history operations, and tool names were checked against the Python source shipped with 3.2.8. A live 3.2.10 session, which uses the same store format (minor 10), was also checked, and the tool names now come from the 3.2.10 source. The provider ID is `vibe`. The CLI version is not recorded inside the session store, so normalized `ProviderInfo.Version` is `unknown`; the model is recorded in `meta.json` under `config.active_model`.
+The supported baseline is **`vibe 3.2.8`**, verified on Linux x86_64. Record types, history operations, and tool names were checked against the Python source shipped with 3.2.8. Live 3.2.10 sessions, which use the same store format (minor 10), were also checked, and the tool names now come from the 3.2.10 source. The provider ID is `vibe`. The CLI version is not recorded inside the session store, so normalized `ProviderInfo.Version` is `unknown`; the model is recorded in `meta.json` under `config.active_model`.
 
 ## Native store and write lifecycle
 
@@ -28,6 +28,14 @@ $VIBE_HOME/logs/session/unified/<session-uuid>/
 ```
 
 Sessions are stored **flat by session UUID** — there is no per-project directory encoding. Project scoping therefore reads each session's `meta.json` and matches `environment.working_directory` (falling back to `origin_directory`) against the requested project path, as recorded. The requested path is tried both canonicalized and as given, so a project reached through a symlink still matches.
+
+### Subagent sessions
+
+A subagent's conversation is stored beside the others in a `child-<id>/` directory without a `meta.json`. The provider does not export it. The parent session shows the `agents.spawn` call and, as `agent_result` entries, how each of the subagent's turns ended.
+
+### Context compaction
+
+Compacting the context replaces what the model sees, not the stored history. The earlier entries stay, followed by a `checkpoint` entry, so the whole conversation is still exported.
 
 ### Checkpoint and journal replay
 
@@ -74,7 +82,7 @@ Replaying `projection_delta` ops yields the entry types below, each with `id`, `
 | `message` (role `assistant`) | `content`: array of `{type:"text", text:…}`. `source:"harness"`. |
 | `reasoning` | `text`: the model's reasoning/thinking text. |
 | `effect` | A tool call. `detail.toolName` (e.g. `file_system.bash`), `detail.input` (arguments object), `toolCallId`, and `state` (`status:` `running`→`completed`, `output` with the result payload). |
-| `agent_result` | How a subagent's turn ended: `agentPath`, `outcome`, `message`, `output`. Rendered as text. Known from Vibe's source only. |
+| `agent_result` | How a subagent's turn ended: `agentPath`, `outcome`, `message`, `output`. Rendered as text. |
 | `checkpoint` | A status line, such as "Context compacted" or "Conversation rewound". Kept in RawData only. |
 | `notice` / `callback` | Hook, goal, and approval status. Kept in RawData only. |
 
@@ -84,7 +92,7 @@ All entries in one turn share the same `turnId`. A new user message starts a new
 
 ### Tool names
 
-Vibe tool names are dot-qualified, e.g. `file_system.bash`, `file_system.read_file`, `file_system.write_file`, `file_system.edit`, `vibe.todo`. `testdata/tools.txt` lists them. The provider matches the full name, because MCP tools use the same `group.tool` form. There is no `grep` tool: the agent searches through the shell.
+Vibe tool names are dot-qualified, e.g. `file_system.bash`, `file_system.read_file`, `file_system.write_file`, `file_system.edit`, `vibe.todo`. `testdata/tools.txt` lists them. The one name without a group is `search_tool_functions`, the runtime's own tool lookup; Vibe records how many tools it found but not the search text. The provider matches the full name, because MCP tools use the same `group.tool` form. There is no `grep` tool: the agent searches through the shell.
 
 ### Effect output shape
 
