@@ -41,7 +41,10 @@ func (p *Provider) ReconstructSession(data *schema.SessionData, opts spi.Reconst
 	cwd := spi.ResolveWorkspaceRoot(opts, data)
 
 	newID := uuid.NewString()
-	base := time.Now().UTC()
+	// One second apart, ending before now: the forward parser orders records by
+	// timestamp, so a rebuilt turn dated in the future would sort after the turns
+	// the user adds on resume.
+	base := time.Now().UTC().Add(-time.Duration(len(turns)) * time.Second)
 
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
