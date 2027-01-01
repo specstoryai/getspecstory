@@ -1,6 +1,6 @@
 # Mistral Vibe CLI session format
 
-The supported baseline is **`vibe 3.2.8`**, verified on Linux x86_64. Record types, history operations, and tool names were checked against the Python source shipped with 3.2.8. The provider ID is `vibe`. The CLI version is not recorded inside the session store, so normalized `ProviderInfo.Version` is `unknown`; the model is recorded in `meta.json` under `config.active_model`.
+The supported baseline is **`vibe 3.2.8`**, verified on Linux x86_64. Record types, history operations, and tool names were checked against the Python source shipped with 3.2.8. A live 3.2.10 session, which uses the same store format (minor 10), was also checked, and the tool names now come from the 3.2.10 source. The provider ID is `vibe`. The CLI version is not recorded inside the session store, so normalized `ProviderInfo.Version` is `unknown`; the model is recorded in `meta.json` under `config.active_model`.
 
 ## Native store and write lifecycle
 

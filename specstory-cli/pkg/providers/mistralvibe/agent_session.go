@@ -406,14 +406,18 @@ func classifyToolType(name string) string {
 		return schema.ToolTypeWrite
 	case toolBash, "process.start":
 		return schema.ToolTypeShell
-	case toolWebSearch, "connector_web_search.web_search":
+	case toolWebSearch, "connector_web_search.web_search", "connector_web_search.news_search",
+		"connector_web_search.finance_search", "connector_web_search.weather_search":
 		return schema.ToolTypeSearch
 	case toolTodo:
 		return schema.ToolTypeTask
 	case toolAskUser, "skill.read", "self.wait", "self.sleep",
 		"process.output", "process.write", "process.list", "process.stop",
 		"agents.list_configs", "agents.list", "agents.spawn", "agents.send_message", "agents.interrupt",
-		"vibe.cron", "vibe.unified_harness_scratchpad",
+		"vibe.cron", "vibe.unified_harness_scratchpad", "vibe.compact_context", "vibe.enter_worktree",
+		"vibe.start_session", "vibe.list_sessions", "vibe.read_session", "vibe.rename_session",
+		"vibe.send_to_session", "vibe.request_answer", "vibe.archive_sessions", "vibe.restore_sessions",
+		"vibe.mark_sessions_seen", "vibe.pin_sessions", "vibe.list_projects", "vibe.move_to_project",
 		"vibe.get_goal", "vibe.create_goal", "vibe.update_goal",
 		"vibe.attach_pull_request", "vibe.detach_pull_request",
 		"vibe.set_pr_auto_fix", "vibe.set_pr_archive_on_merge", "vibe.set_pr_auto_merge":

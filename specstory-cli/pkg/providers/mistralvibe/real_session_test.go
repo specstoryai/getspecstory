@@ -226,6 +226,56 @@ func TestIncompleteCheckpointIsAnError(t *testing.T) {
 	}
 }
 
+// The files named by these values exist outside their usual folder, so only the name
+// check can reject them.
+func TestCheckpointNamesCannotLeaveTheirFolder(t *testing.T) {
+	// moveUp moves the first match of pattern into the session root and points the
+	// reference to it, in the file matching refPattern, one level up.
+	moveUp := func(pattern, refPattern string) func(*testing.T, string) {
+		return func(t *testing.T, dir string) {
+			targets, _ := filepath.Glob(filepath.Join(dir, pattern))
+			refs, _ := filepath.Glob(filepath.Join(dir, refPattern))
+			if len(targets) == 0 || len(refs) == 0 {
+				t.Fatalf("no %s or %s", pattern, refPattern)
+			}
+			base := filepath.Base(targets[0])
+			name := strings.TrimSuffix(base, ".json")
+			data, err := os.ReadFile(refs[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			changed := strings.Replace(string(data), `"`+name+`"`, `"../`+name+`"`, 1)
+			if changed == string(data) {
+				t.Fatalf("%s does not name %s", refs[0], name)
+			}
+			if err := os.WriteFile(refs[0], []byte(changed), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(targets[0], filepath.Join(dir, base)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	tests := []struct {
+		name   string
+		damage func(*testing.T, string)
+		want   string
+	}{
+		{"chunk", moveUp("chunks/*.json", "generations/*/manifest.json"), "invalid chunk name"},
+		{"generation", moveUp("generations/*", "CURRENT"), "invalid generation name"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := copyRealSession(t, "checkpointed-3.2.8", checkpointedID)
+			tt.damage(t, dir)
+			_, err := parseToAgentSession(dir, "", false)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("err = %v, want %q", err, tt.want)
+			}
+		})
+	}
+}
+
 func TestBuildToolOutput(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -259,7 +309,9 @@ func TestToolInventorySweep(t *testing.T) {
 		"file_system.edit": schema.ToolTypeWrite, "file_system.write_file": schema.ToolTypeWrite,
 		"file_system.bash": schema.ToolTypeShell, "process.start": schema.ToolTypeShell,
 		"connector_web_search.web_search": schema.ToolTypeSearch, "vibe.web_search": schema.ToolTypeSearch,
-		"vibe.todo": schema.ToolTypeTask,
+		"connector_web_search.news_search": schema.ToolTypeSearch, "connector_web_search.finance_search": schema.ToolTypeSearch,
+		"connector_web_search.weather_search": schema.ToolTypeSearch,
+		"vibe.todo":                           schema.ToolTypeTask,
 	}
 	file, err := os.Open(filepath.Join("testdata", "tools.txt"))
 	if err != nil {
@@ -281,8 +333,8 @@ func TestToolInventorySweep(t *testing.T) {
 			t.Errorf("classifyToolType(%q) = %q, want %q", name, got, want)
 		}
 	}
-	if seen != 33 {
-		t.Errorf("inventory lists %d tools, want 33", seen)
+	if seen != 50 {
+		t.Errorf("inventory lists %d tools, want 50", seen)
 	}
 	// MCP tools share the group.tool form and must not be taken for Vibe's own.
 	for _, name := range []string{"notion.search", "github.edit", "bash", ""} {

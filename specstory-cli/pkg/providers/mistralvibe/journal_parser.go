@@ -304,6 +304,12 @@ func readSnapshot(sessionDir string, meta *sessionMeta, current []byte) (*sessio
 	return snapshot, nil
 }
 
+// isPlainName reports whether name is a single path element. Checkpoint files are
+// named by values inside the session, which must not lead out of its directory.
+func isPlainName(name string) bool {
+	return name != "." && name != ".." && !strings.ContainsAny(name, `/\:`) && filepath.Base(name) == name
+}
+
 // loadCheckpoint reads the active generation's history chunks into the snapshot
 // and returns the journal sequence number to replay from.
 func (snapshot *sessionSnapshot) loadCheckpoint(sessionDir string, currentData []byte) (int64, error) {
@@ -320,6 +326,9 @@ func (snapshot *sessionSnapshot) loadCheckpoint(sessionDir string, currentData [
 			"path", sessionDir, "storeFormatMinor", current.StoreFormatMinor, "supported", maxStoreFormatMinor)
 	}
 
+	if !isPlainName(current.Generation) {
+		return 0, fmt.Errorf("vibe: invalid generation name %q in %s", current.Generation, sessionDir)
+	}
 	manifestPath := filepath.Join(sessionDir, "generations", current.Generation, "manifest.json")
 	manifestData, err := os.ReadFile(manifestPath)
 	if err != nil {
@@ -331,6 +340,9 @@ func (snapshot *sessionSnapshot) loadCheckpoint(sessionDir string, currentData [
 	}
 
 	for _, chunkHash := range manifest.ProjectionState.Chunks {
+		if !isPlainName(chunkHash) {
+			return 0, fmt.Errorf("vibe: invalid chunk name %q in %s", chunkHash, manifestPath)
+		}
 		chunkPath := filepath.Join(sessionDir, "chunks", chunkHash+".json")
 		chunkData, err := os.ReadFile(chunkPath)
 		if err != nil {
