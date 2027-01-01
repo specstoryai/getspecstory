@@ -1,0 +1,62 @@
+{
+  "session_id": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+  "parent_session_id": null,
+  "start_time": "2026-12-26T23:25:34.523000+00:00",
+  "end_time": "2026-12-27T00:14:03.861000+00:00",
+  "git_commit": null,
+  "git_branch": null,
+  "environment": {
+    "working_directory": "/home/user/project"
+  },
+  "origin_directory": "/home/user/project",
+  "username": "user",
+  "child_sessions": [],
+  "loops": [],
+  "title": "Fix the login bug",
+  "title_source": "auto",
+  "bumped_at": "2026-12-27T00:14:02.415860+00:00",
+  "pinned_at": null,
+  "archived_at": null,
+  "unseen_at": "2026-12-27T00:13:57.215439+00:00",
+  "seen_at": "2026-12-27T00:14:10.329484+00:00",
+  "experiments": null,
+  "config": {
+    "active_model": "mistral-5-0-flash",
+    "model_name": "mistral-5-0-flash"
+  },
+  "runtime_path": "session_api",
+  "context_tokens": 252421,
+  "context_tokens_position": 1162,
+  "runtime": "local",
+  "first_prompt_preview": null,
+  "import_provenance": null,
+  "created_worktree": null,
+  "project": null,
+  "artifacts": [],
+  "dismissed_artifacts": [],
+  "worktrees": [],
+  "owed_replies": [],
+  "retried_turn_ids": [],
+  "awaiting_answer_from": null,
+  "spawned_by_session_id": null,
+  "started_by_session_id": null,
+  "earlier_session_ids": [],
+  "cleared_into": null,
+  "started_session_ids": [],
+  "pending_context_notes": [],
+  "repository_root": null,
+  "checkout_root": null,
+  "skill_pins": [],
+  "token_usage": {
+    "input_tokens": 45456058,
+    "output_tokens": 207116,
+    "total_tokens": 45663174,
+    "cached_input_tokens": 44889600
+  },
+  "context_usage": {
+    "input_tokens": 252421,
+    "output_tokens": 0,
+    "total_tokens": 252421,
+    "cached_input_tokens": 0
+  }
+}

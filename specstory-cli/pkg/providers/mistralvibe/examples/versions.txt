@@ -1,0 +1,9 @@
+Live sessions (session-3.2.10/)
+vibe --version: vibe 3.2.10
+specstory: dev build of the feat/vibe-cli-support branch
+
+Captured session (checkpointed-3.2.8.md)
+vibe --version: vibe 3.2.8
+specstory: dev build of the feat/vibe-cli-support branch
+
+OS: Linux x86_64

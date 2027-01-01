@@ -15,6 +15,7 @@ import (
 
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/config"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/sessionindex"
+	"github.com/specstoryai/getspecstory/specstory-cli/pkg/spi"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/spi/factory"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/utils"
 )
@@ -217,6 +218,10 @@ func resumePlanFromSession(registry *factory.Registry, store *sessionindex.Store
 			"agent %q is not installed, so it can't be a resume target.", targetID)}
 	}
 	fromCloud, fromCwd, fromPath := resumeSourceForSession(store, s)
+	if !canResumeInto(toProv, targetID, s.Agent, fromCloud) {
+		return nil, utils.ValidationError{Message: fmt.Sprintf(
+			"%s can only resume its own local sessions, in place. Choose a different target agent", toProv.Name())}
+	}
 	return &resumePlan{
 		from:           fromProv,
 		fromID:         s.Agent,
@@ -228,6 +233,13 @@ func resumePlanFromSession(registry *factory.Registry, store *sessionindex.Store
 		fromCloud:      fromCloud,
 		projectID:      s.ProjectID,
 	}, nil
+}
+
+// canResumeInto reports whether target can continue a session from sourceID. An agent
+// without a native serializer can only resume its own local sessions in place; a cloud
+// session must be reconstructed even into the same agent.
+func canResumeInto(target spi.Provider, targetID, sourceID string, fromCloud bool) bool {
+	return target.SupportsReconstruction() || (targetID == sourceID && !fromCloud)
 }
 
 // resumeSourceForSession applies the selection-time guard: a cloud-badged row can be a session
@@ -290,6 +302,8 @@ func colorForAgent(id string) color.Color {
 		return lipgloss.Color("#8B5CF6") // violet
 	case "qwen":
 		return lipgloss.Color("#0A2DFF") // Qwen blue
+	case "vibe":
+		return lipgloss.Color("#FF7000") // Mistral orange
 	default:
 		return lipgloss.Color("250")
 	}

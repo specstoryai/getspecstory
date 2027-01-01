@@ -1,0 +1,58 @@
+# Mistral Vibe 3.2.10 tool inventory, Linux x86_64, default configuration, no MCP servers or plugins.
+# Names are spelled as sessions record them. Built-in tools come from RUNTIME_BUILTIN_TOOL_NAMES (minus the deprecated
+# names) in the installed mistralai_vibe_local_harness package, provided tools from VIBE_PROVIDED_TOOL_NAMES in
+# vibe/app_server/_provided_tools.py and the labels and projectors in vibe/app_server/_unified_tool_projection.py.
+# search_tool_functions is the runtime's tool lookup, named in mistralai_vibe_local_harness/vibe/_projection.py.
+# Every 3.2.8 name is still present. This is what Vibe can name, not what every session enables.
+# See ../examples/TOOL-AUDIT.md for what was exercised.
+agents.interrupt
+agents.list
+agents.list_configs
+agents.send_message
+agents.spawn
+connector_web_search.finance_search
+connector_web_search.news_search
+connector_web_search.open_url
+connector_web_search.weather_search
+connector_web_search.web_search
+file_system.bash
+file_system.edit
+file_system.read_file
+file_system.write_file
+process.list
+process.output
+process.start
+process.stop
+process.write
+search_tool_functions
+self.sleep
+self.wait
+skill.read
+ui.ask_user_question
+vibe.archive_sessions
+vibe.attach_pull_request
+vibe.compact_context
+vibe.create_goal
+vibe.cron
+vibe.detach_pull_request
+vibe.enter_worktree
+vibe.get_goal
+vibe.list_projects
+vibe.list_sessions
+vibe.mark_sessions_seen
+vibe.move_to_project
+vibe.pin_sessions
+vibe.read_session
+vibe.rename_session
+vibe.request_answer
+vibe.restore_sessions
+vibe.send_to_session
+vibe.set_pr_archive_on_merge
+vibe.set_pr_auto_fix
+vibe.set_pr_auto_merge
+vibe.start_session
+vibe.todo
+vibe.unified_harness_scratchpad
+vibe.update_goal
+vibe.web_fetch
+vibe.web_search

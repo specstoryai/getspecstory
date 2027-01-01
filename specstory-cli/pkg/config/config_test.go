@@ -1073,6 +1073,7 @@ func TestGetProviderCmd(t *testing.T) {
 			OpenCodeCmd:                   "opencode --auto",
 			PiCmd:                         "pi --model sonnet",
 			QwenCmd:                       "qwen --approval-mode yolo",
+			VibeCmd:                       "vibe --model large",
 			CursorCloudCmd:                "xdg-open",
 		},
 	}
@@ -1104,7 +1105,9 @@ func TestGetProviderCmd(t *testing.T) {
 		{"pi", "pi --model sonnet"},
 		{"Pi", "pi --model sonnet"}, // case-insensitive
 		{"qwen", "qwen --approval-mode yolo"},
-		{"QWEN", "qwen --approval-mode yolo"},               // case-insensitive
+		{"QWEN", "qwen --approval-mode yolo"}, // case-insensitive
+		{"vibe", "vibe --model large"},
+		{"VIBE", "vibe --model large"},                      // case-insensitive
 		{"Claude", "claude --dangerously-skip-permissions"}, // case-insensitive
 		{"CODEX", "/usr/local/bin/codex"},                   // case-insensitive
 		{"ANTIGRAVITY", "agy --sandbox"},                    // case-insensitive
@@ -1276,7 +1279,7 @@ claude_cmd = "claude --project-level"
 		for _, id := range []string{
 			"antigravity", "claude", "codex", "copilot",
 			"copilotide", "copilotide-insiders", "copilotide-vscodium", "copilotide-vscodium-insiders",
-			"cursor", "cursoride", "cursorcloud", "deepseek", "droid", "gemini", "grok", "muse", "opencode", "pi", "qwen",
+			"cursor", "cursoride", "cursorcloud", "deepseek", "droid", "gemini", "grok", "muse", "opencode", "pi", "qwen", "vibe",
 		} {
 			if got := cfg.GetProviderCmd(id); got != "" {
 				t.Errorf("GetProviderCmd(%s) = %q, want empty", id, got)

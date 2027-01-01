@@ -1041,8 +1041,11 @@ func (m sessionTUI) enterTargetPicker(sess *sessionindex.Session) sessionTUI {
 func (m sessionTUI) eligibleTargets(sess *sessionindex.Session) []agentChoice {
 	var out []agentChoice
 	for _, a := range m.installed {
-		sameAgentLocal := sess != nil && !sess.IsCloud && a.id == sess.Agent
-		if sameAgentLocal || a.provider.SupportsReconstruction() {
+		sourceID, fromCloud := "", false
+		if sess != nil {
+			sourceID, fromCloud = sess.Agent, sess.IsCloud
+		}
+		if canResumeInto(a.provider, a.id, sourceID, fromCloud) {
 			out = append(out, a)
 		}
 	}

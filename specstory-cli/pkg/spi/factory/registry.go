@@ -22,6 +22,7 @@ import (
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/droidcli"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/geminicli"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/grokbuild"
+	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/mistralvibe"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/musecode"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/opencode"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/piagent"
@@ -149,6 +150,10 @@ func (r *Registry) registerAll() {
 	qwenProvider := qwencode.NewProvider()
 	r.providers["qwen"] = qwenProvider
 	slog.Debug("Registered provider", "id", "qwen", "name", qwenProvider.Name())
+
+	vibeProvider := mistralvibe.NewProvider()
+	r.providers["vibe"] = vibeProvider
+	slog.Debug("Registered provider", "id", "vibe", "name", vibeProvider.Name())
 
 	r.initialized = true
 	slog.Info("Provider registry initialized", "count", len(r.providers), "providers", r.ListIDsUnsafe())

@@ -1,5 +1,16 @@
 # Specstory CLI Changelog
 
+## Unreleased
+
+### 📢 Announcements
+
+- The SpecStory CLI now supports [Mistral Vibe](https://docs.mistral.ai/mistral-vibe) (i.e. `vibe`), Mistral's terminal coding agent, for sessions created from Mistral Vibe version `3.2.8` or higher. Sessions from earlier versions may work, but are not officially supported. This provides the same support for saving to local markdown files and to the SpecStory Cloud as for [Claude Code](https://claude.ai/docs/api/claude-code), [Cursor CLI](https://cursor.com/docs/cli), [Codex CLI](https://developers.openai.com/codex/cli/), [Copilot CLI](https://github.com/features/copilot/cli), Factory's [Droid CLI](https://factory.ai/product/cli), [Cursor IDE](https://cursor.com/product), Google's [Antigravity CLI](https://antigravity.google/), [DeepSeek TUI](https://github.com/Hmbown/DeepSeek-TUI), [VS Code Copilot](https://code.visualstudio.com/docs/setup/copilot), [Muse Code](https://developer.meta.com/ai/products/muse-code/), [Pi](https://pi.dev), [Qwen Code](https://github.com/QwenLM/qwen-code), [Grok Build](https://x.ai/cli), [OpenCode](https://opencode.ai/) and [Cursor Cloud Agents](https://cursor.com/docs/cloud-agent).
+- Mistral Vibe sessions can be resumed into another agent with `specstory resume`. Resuming another agent's session into Mistral Vibe is not supported yet.
+
+### 🐛 Bug Fixes
+
+- `specstory resume <agent> --session <id>` now works for an agent that can only resume its own sessions, such as Antigravity CLI, when the session is that agent's own. Previously it was refused before the session was looked at.
+
 ## v2.17.1 2026-12-28
 
 ### 🐛 Bug Fixes

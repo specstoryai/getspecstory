@@ -176,6 +176,9 @@ const defaultConfigTemplate = `# SpecStory CLI Configuration
 
 # Qwen Code command
 # qwen_cmd = "qwen"
+
+# Mistral Vibe command
+# vibe_cmd = "vibe"
 `
 
 // Config represents the complete CLI configuration
@@ -303,6 +306,7 @@ type ProvidersConfig struct {
 	OpenCodeCmd                   string `toml:"opencode_cmd"`
 	PiCmd                         string `toml:"pi_cmd"`
 	QwenCmd                       string `toml:"qwen_cmd"`
+	VibeCmd                       string `toml:"vibe_cmd"`
 
 	// Settings that are not launch commands. They reach the provider through
 	// its package-level setters at startup rather than through GetProviderCmd.
@@ -1109,6 +1113,8 @@ func (c *Config) GetProviderCmd(providerID string) string {
 		return c.Providers.PiCmd
 	case "qwen":
 		return c.Providers.QwenCmd
+	case "vibe":
+		return c.Providers.VibeCmd
 	default:
 		return ""
 	}

@@ -1,0 +1,31 @@
+{
+  "session_id": "11111111-2222-3333-4444-555555555555",
+  "parent_session_id": null,
+  "start_time": "2026-01-15T10:30:00.000000+00:00",
+  "end_time": "2026-01-15T10:35:00.000000+00:00",
+  "git_commit": null,
+  "git_branch": null,
+  "environment": {
+    "working_directory": "/home/user/project"
+  },
+  "origin_directory": "/home/user/project",
+  "username": "user",
+  "child_sessions": [],
+  "loops": [],
+  "title": "Fix the login bug",
+  "title_source": "auto",
+  "config": {
+    "active_model": "mistral-large-latest",
+    "model_name": "mistral-large-latest"
+  },
+  "runtime_path": "session_api",
+  "runtime": "local",
+  "repository_root": "/home/user/project",
+  "checkout_root": "/home/user/project",
+  "token_usage": {
+    "input_tokens": 1000,
+    "output_tokens": 200,
+    "total_tokens": 1200,
+    "cached_input_tokens": 500
+  }
+}

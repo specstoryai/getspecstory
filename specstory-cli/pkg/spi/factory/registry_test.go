@@ -24,6 +24,7 @@ import (
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/droidcli"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/geminicli"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/grokbuild"
+	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/mistralvibe"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/musecode"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/piagent"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/qwencode"
@@ -104,7 +105,7 @@ func useTempAgentStores(t *testing.T) {
 	testutil.SetHome(t, t.TempDir())
 	for _, key := range []string{
 		"CLAUDE_CONFIG_DIR", "CODEX_HOME", "COPILOT_HOME", "GROK_HOME", "QWEN_HOME", "QWEN_RUNTIME_DIR",
-		"PI_CODING_AGENT_DIR", "PI_CODING_AGENT_SESSION_DIR", "XDG_DATA_HOME", "OPENCODE_DB",
+		"PI_CODING_AGENT_DIR", "PI_CODING_AGENT_SESSION_DIR", "XDG_DATA_HOME", "OPENCODE_DB", "VIBE_HOME",
 	} {
 		t.Setenv(key, "")
 	}
@@ -131,6 +132,7 @@ func agentLaunchers() []struct {
 		{"pi", piagent.ExecutePi},
 		{"muse", musecode.ExecuteMuse},
 		{"qwen", qwencode.ExecuteQwen},
+		{"vibe", mistralvibe.ExecuteVibe},
 	}
 }
 
@@ -479,6 +481,7 @@ func TestCLIProviderCheckErrorTypes(t *testing.T) {
 		antigravitycli.NewProvider(), claudecode.NewProvider(), codexcli.NewProvider(), copilotcli.NewProvider(),
 		cursorcli.NewProvider(), deepseektui.NewProvider(), droidcli.NewProvider(),
 		geminicli.NewProvider(), grokbuild.NewProvider(), musecode.NewProvider(), piagent.NewProvider(), qwencode.NewProvider(),
+		mistralvibe.NewProvider(),
 	}
 	for _, p := range providers {
 		t.Run(p.Name(), func(t *testing.T) {

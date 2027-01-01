@@ -1,0 +1,8 @@
+{
+  "generation": "0000000000004199",
+  "manifest_sha256": "ea92d647f378a2ee70b859056e670c3fd7e2ecc929c3be091413eeaf701f4350",
+  "session_id": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+  "snapshot_sequence": 4198,
+  "store_format": "mistral.vibe.unified-session-store/v1",
+  "store_format_minor": 10
+}

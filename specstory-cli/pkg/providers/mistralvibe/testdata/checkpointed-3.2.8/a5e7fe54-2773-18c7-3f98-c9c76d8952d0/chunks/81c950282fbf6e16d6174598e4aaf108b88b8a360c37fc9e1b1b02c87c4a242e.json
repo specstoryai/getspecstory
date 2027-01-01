@@ -1,0 +1,349 @@
+[
+  {
+    "content": [
+      {
+        "type": "text",
+        "text": "Fix the login bug and run the tests"
+      }
+    ],
+    "createdAt": 1798327653972,
+    "generationStatus": "completed",
+    "id": "rs-18f4f179223b1aaf",
+    "inputEntryId": null,
+    "relatedEntryId": null,
+    "role": "user",
+    "sessionId": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+    "source": "turn_start",
+    "turnId": "turn-0fe7758a07365587a5faf198571eb74c",
+    "type": "message",
+    "updatedAt": 1798327653972
+  },
+  {
+    "createdAt": 1798327655852,
+    "generationStatus": "completed",
+    "id": "reasoning-f8232fcf-b23e-5f5e-927f-40a6fe8e7353-0",
+    "inputEntryId": "rs-18f4f179223b1aaf",
+    "outcome": {
+      "type": "committed"
+    },
+    "relatedEntryId": null,
+    "sessionId": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+    "summary": [],
+    "text": "Start with the test suite.",
+    "turnId": "turn-0fe7758a07365587a5faf198571eb74c",
+    "type": "reasoning",
+    "updatedAt": 1798327655852
+  },
+  {
+    "content": [
+      {
+        "type": "text",
+        "text": "I'll run the tests first."
+      }
+    ],
+    "createdAt": 1798327655852,
+    "generationStatus": "completed",
+    "id": "assistant-f8232fcf-b23e-5f5e-927f-40a6fe8e7353",
+    "inputEntryId": "rs-18f4f179223b1aaf",
+    "outcome": {
+      "type": "committed"
+    },
+    "relatedEntryId": null,
+    "role": "assistant",
+    "sessionId": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+    "source": "harness",
+    "turnId": "turn-0fe7758a07365587a5faf198571eb74c",
+    "type": "message",
+    "updatedAt": 1798327655852
+  },
+  {
+    "createdAt": 1798327655852,
+    "detail": {
+      "display": {
+        "message": "file_system.bash",
+        "settledMessage": "file_system.bash",
+        "settledVerb": "Ran",
+        "statusText": "Running file_system.bash",
+        "summary": "file_system.bash",
+        "verb": "Running"
+      },
+      "input": {
+        "command": "ls",
+        "timeout_seconds": 120
+      },
+      "kind": "tool",
+      "toolName": "file_system.bash"
+    },
+    "generationStatus": "completed",
+    "id": "effect-a725ab68-dec1-52ba-9a9a-c45dc3f38961",
+    "inputEntryId": "rs-18f4f179223b1aaf",
+    "relatedEntryId": null,
+    "sessionId": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+    "state": {
+      "approvalSource": "config",
+      "approvalType": "always",
+      "decision": "execute",
+      "display": {
+        "message": "file_system.bash",
+        "success": true
+      },
+      "output": {
+        "_meta": {
+          "approval": {
+            "approvalSource": "config",
+            "approvalType": "always",
+            "decision": "execute"
+          }
+        },
+        "content": [],
+        "structured_content": {
+          "command": "ls",
+          "returncode": 0,
+          "stderr": "",
+          "stdout": "auth.go\nauth_test.go\n",
+          "timed_out": false,
+          "was_truncated": false
+        },
+        "type": "success"
+      },
+      "status": "completed"
+    },
+    "title": "file_system.bash",
+    "toolCallId": "yqFRb57xX",
+    "turnId": "turn-0fe7758a07365587a5faf198571eb74c",
+    "type": "effect",
+    "updatedAt": 1798327656034
+  },
+  {
+    "createdAt": 1798328610292,
+    "detail": {
+      "display": {
+        "message": "file_system.bash",
+        "settledMessage": "file_system.bash",
+        "settledVerb": "Ran",
+        "statusText": "Running file_system.bash",
+        "summary": "file_system.bash",
+        "verb": "Running"
+      },
+      "input": {
+        "command": "go test ./...",
+        "timeout_seconds": 120
+      },
+      "kind": "tool",
+      "toolName": "file_system.bash"
+    },
+    "generationStatus": "completed",
+    "id": "effect-feef4498-a9ff-5e04-bea2-4f0ff5d0b95e",
+    "inputEntryId": "rs-18f4f179223b1aaf",
+    "relatedEntryId": null,
+    "sessionId": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+    "state": {
+      "approvalSource": "bypass",
+      "approvalType": "always",
+      "decision": "execute",
+      "display": {
+        "message": "file_system.bash",
+        "success": true
+      },
+      "output": {
+        "_meta": {
+          "approval": {
+            "approvalSource": "bypass",
+            "approvalType": "always",
+            "decision": "execute"
+          }
+        },
+        "content": [],
+        "structured_content": {
+          "command": "go test ./...",
+          "returncode": 1,
+          "stderr": "FAIL: TestLogin\n",
+          "stdout": "",
+          "timed_out": false,
+          "was_truncated": false
+        },
+        "type": "success"
+      },
+      "status": "completed"
+    },
+    "title": "file_system.bash",
+    "toolCallId": "45oQ3cJkh",
+    "turnId": "turn-0fe7758a07365587a5faf198571eb74c",
+    "type": "effect",
+    "updatedAt": 1798328610401
+  },
+  {
+    "createdAt": 1798328521221,
+    "detail": {
+      "display": {
+        "message": "file_system.bash",
+        "settledMessage": "file_system.bash",
+        "settledVerb": "Ran",
+        "statusText": "Running file_system.bash",
+        "summary": "file_system.bash",
+        "verb": "Running"
+      },
+      "input": {
+        "command": "grep -n TODO auth.go",
+        "timeout_seconds": 120
+      },
+      "kind": "tool",
+      "toolName": "file_system.bash"
+    },
+    "generationStatus": "completed",
+    "id": "effect-e7f0078a-bc1d-5873-a069-daae6c1af7a9",
+    "inputEntryId": "rs-18f4f179223b1aaf",
+    "relatedEntryId": null,
+    "sessionId": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+    "state": {
+      "approvalSource": "bypass",
+      "approvalType": "always",
+      "decision": "execute",
+      "display": {
+        "message": "file_system.bash",
+        "success": true
+      },
+      "output": {
+        "_meta": {
+          "approval": {
+            "approvalSource": "bypass",
+            "approvalType": "always",
+            "decision": "execute"
+          }
+        },
+        "content": [],
+        "structured_content": {
+          "command": "grep -n TODO auth.go",
+          "returncode": 1,
+          "stderr": "",
+          "stdout": "",
+          "timed_out": false,
+          "was_truncated": false
+        },
+        "type": "success"
+      },
+      "status": "completed"
+    },
+    "title": "file_system.bash",
+    "toolCallId": "jE1MOAwDy",
+    "turnId": "turn-0fe7758a07365587a5faf198571eb74c",
+    "type": "effect",
+    "updatedAt": 1798328521288
+  },
+  {
+    "createdAt": 1798327655852,
+    "detail": {
+      "display": {
+        "message": "file_system.read_file",
+        "settledMessage": "file_system.read_file",
+        "settledVerb": "Ran",
+        "statusText": "Running file_system.read_file",
+        "summary": "file_system.read_file",
+        "verb": "Running"
+      },
+      "input": {
+        "limit": 100,
+        "path": "/home/user/project/auth.go"
+      },
+      "kind": "tool",
+      "toolName": "file_system.read_file"
+    },
+    "generationStatus": "completed",
+    "id": "effect-aedc1677-2cb6-52f6-9bc9-0ec227416c27",
+    "inputEntryId": "rs-18f4f179223b1aaf",
+    "relatedEntryId": null,
+    "sessionId": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+    "state": {
+      "approvalSource": "config",
+      "approvalType": "always",
+      "decision": "execute",
+      "display": {
+        "message": "file_system.read_file",
+        "success": true
+      },
+      "output": {
+        "_meta": {
+          "approval": {
+            "approvalSource": "config",
+            "approvalType": "always",
+            "decision": "execute"
+          }
+        },
+        "content": [],
+        "structured_content": {
+          "content": "package auth\n",
+          "file_size_bytes": 13,
+          "lines_read": 1,
+          "next_offset": null,
+          "offset": 0,
+          "path": "/home/user/project/auth.go",
+          "returned_bytes": 13,
+          "total_lines": 1,
+          "was_truncated": false
+        },
+        "type": "success"
+      },
+      "status": "completed"
+    },
+    "title": "file_system.read_file",
+    "toolCallId": "D7cFg34U0",
+    "turnId": "turn-0fe7758a07365587a5faf198571eb74c",
+    "type": "effect",
+    "updatedAt": 1798327656007
+  },
+  {
+    "createdAt": 1798328004165,
+    "detail": {
+      "display": {
+        "message": "file_system.write_file",
+        "settledMessage": "file_system.write_file",
+        "settledVerb": "Ran",
+        "statusText": "Running file_system.write_file",
+        "summary": "file_system.write_file",
+        "verb": "Running"
+      },
+      "input": {
+        "content": "# Notes\n",
+        "path": "/home/user/project/NOTES.md"
+      },
+      "kind": "tool",
+      "toolName": "file_system.write_file"
+    },
+    "generationStatus": "completed",
+    "id": "effect-aa7ef953-416f-5a5f-b783-e40ae58953f2",
+    "inputEntryId": "rs-18f4f179223b1aaf",
+    "relatedEntryId": null,
+    "sessionId": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+    "state": {
+      "approvalSource": "bypass",
+      "approvalType": "always",
+      "decision": "execute",
+      "display": {
+        "message": "file_system.write_file",
+        "success": true
+      },
+      "output": {
+        "_meta": {
+          "approval": {
+            "approvalSource": "bypass",
+            "approvalType": "always",
+            "decision": "execute"
+          }
+        },
+        "content": [],
+        "structured_content": {
+          "bytes_written": 8,
+          "file_existed": false,
+          "path": "/home/user/project/NOTES.md"
+        },
+        "type": "success"
+      },
+      "status": "completed"
+    },
+    "title": "file_system.write_file",
+    "toolCallId": "JGFH0WEjr",
+    "turnId": "turn-0fe7758a07365587a5faf198571eb74c",
+    "type": "effect",
+    "updatedAt": 1798328004247
+  }
+]

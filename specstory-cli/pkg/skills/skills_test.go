@@ -343,3 +343,28 @@ func TestInstallAndRemove_GlobalScopeUniversalAgents(t *testing.T) {
 		t.Errorf("canonical dir not removed: %v", err)
 	}
 }
+
+// TestMistralVibeRow pins the row to the npx skills registry: its canonical name, the shared
+// global store, and detection through VIBE_HOME.
+func TestMistralVibeRow(t *testing.T) {
+	home := t.TempDir()
+	testutil.SetHome(t, home)
+	vibeHome := filepath.Join(home, "custom-vibe")
+	t.Setenv("VIBE_HOME", vibeHome)
+	agent, ok := FindAgent("mistral-vibe")
+	if !ok {
+		t.Fatal("mistral-vibe missing from the registry")
+	}
+	if !agent.Universal() || agent.GlobalDir != filepath.Join(home, ".agents", "skills") {
+		t.Errorf("Universal() = %v, GlobalDir = %q", agent.Universal(), agent.GlobalDir)
+	}
+	if agent.Detected() {
+		t.Error("detected before VIBE_HOME exists")
+	}
+	if err := os.MkdirAll(vibeHome, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !agent.Detected() {
+		t.Error("not detected through VIBE_HOME")
+	}
+}

@@ -120,10 +120,12 @@ Resuming SpecStory Cloud sessions (from your other machines) requires an active 
 				// A preset applies the target to whatever session is picked next,
 				// but an agent without a native serializer can only resume its own
 				// local sessions in place — so as a blanket target it is invalid.
-				// Fail here, before the picker opens on a dead-end choice.
-				if !presetProvider.SupportsReconstruction() {
+				// Fail here, before the picker opens on a dead-end choice. With --session the
+				// session is already known, so resumePlanFromSession judges that pairing.
+				sessionArg, _ := cmd.Flags().GetString("session")
+				if sessionArg == "" && !presetProvider.SupportsReconstruction() {
 					return utils.ValidationError{Message: fmt.Sprintf(
-						"%s can't be a resume target for other agents' sessions. Run 'specstory resume' without a target and pick one of its own sessions to resume in place",
+						"%s can't be a resume target for other agents' sessions. Run 'specstory resume' without a target and pick one of its own sessions, or name one with --session, to resume in place",
 						presetProvider.Name())}
 				}
 			}

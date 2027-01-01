@@ -1,0 +1,51 @@
+{
+  "checkpoint": {
+    "checkpoint_version": 1,
+    "chunks": [
+      "3ea598ef60896bfd3e4e3a1f0c5c1a25d75878c03d3de546a7f73f8c0558228c",
+      "95e5323d6a428d3c5a8fdb15d6215b1e5edfd7aaf0a3ac9ab85ee93b7868f1d3",
+      "e5534096c2d3cafa75939e86dd8b596a8938bf8449328c24773ab2192214cf3e",
+      "be803e91a21517308ed660f294d9ede571d8748025043a3a2bb24d8353bc65bc",
+      "a560c7ab3ef469d87e9c988282946269c091270da9520aa2e230be9ba6103f94",
+      "3a7b923c2208c176a8a5a911e30abb9d55fe2c4ca1352cf99cabe9cc82ea1839",
+      "8a1a78d2806f6ef0cc4e654b7a4113e60b6baabc6549a46b6cba0113bb868fb8",
+      "91da69480879ab59aea4f51ba36cdfa9e193a07e0816cbb631015e5f6524712b",
+      "55dc7eaa93d09f4c43f5431f8fecf8bea95270ecc11561b05d61f0fe4caab8d5",
+      "5d46f9eb8f117c4c4c4218d8bf36ff86663602e14e53f4ed7d2aa76aa1628234",
+      "b062d03f24680950bb343263b0db935a1a922e0c46a0e542ff94efd3164740b6",
+      "5eb1a8d9e5d1a33bbdd750801d05d4e03072d79ac01083e729fd6d6452c1d8b5",
+      "57a98ea292515e9f8c8862c98a020bcfaa49f16c4b4a7e4fec40403420a3ef90",
+      "9ae9f3fc02469db568897486edfd7bbe1409396f3ae774f0eef02ce138f1c587",
+      "ab7b0120d9c5231cf5df11a5311164a632f33294dea831c954bb4b34ed776288",
+      "63baf75f3051ecb9a50c32b82221574ba263c5a0baeed898d0d3f08918716c27"
+    ],
+    "path": "checkpoint.json",
+    "sha256": "4e07f49814606da742e43bd772cca1fac850ce725d2a85e236cbb4378af25e69"
+  },
+  "created_at": "2026-12-27T00:14:03.932Z",
+  "execution_state": "quiescent",
+  "generation": "0000000000004199",
+  "interop_export": null,
+  "manifest_version": 1,
+  "projection_state": {
+    "chunks": [
+      "81c950282fbf6e16d6174598e4aaf108b88b8a360c37fc9e1b1b02c87c4a242e",
+      "7a8ff8b2c53fa92f008d04da547ce7c3588f7ca5646c746a927d77bab3d0e75a"
+    ],
+    "path": "projection-state.json",
+    "sha256": "fca60e620de9fcacc8895d0683217d13802f86e7cb05068b8e30ac3734140eb9"
+  },
+  "recovery_journal_segment": {
+    "first_sequence": 4199,
+    "path": "journal/0000000000004199.jsonl"
+  },
+  "runtime_state": {
+    "chunks": [
+      "6c168777f172c6f00680fd2623e994e62a112db096278e10d696424c1881e65b"
+    ],
+    "path": "runtime-state.json",
+    "sha256": "e7b760f3ebe3aa823db082ef6281221ecc39906e7ff1f94c155562f131b5fff8"
+  },
+  "session_id": "a5e7fe54-2773-18c7-3f98-c9c76d8952d0",
+  "snapshot_sequence": 4198
+}

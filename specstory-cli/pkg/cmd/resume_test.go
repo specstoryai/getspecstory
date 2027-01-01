@@ -296,6 +296,33 @@ func TestEligibleTargets(t *testing.T) {
 	}
 }
 
+// TestCanResumeInto covers `resume <agent> --session`: an agent without a native
+// serializer must still accept its own local session, and nothing else.
+func TestCanResumeInto(t *testing.T) {
+	full := &fakeProvider{name: "Claude Code"}
+	inPlaceOnly := &fakeProvider{name: "Mistral Vibe", reconstructUnsupported: true}
+	tests := []struct {
+		name      string
+		target    *fakeProvider
+		targetID  string
+		sourceID  string
+		fromCloud bool
+		want      bool
+	}{
+		{"own local session resumes in place", inPlaceOnly, "vibe", "vibe", false, true},
+		{"own cloud session needs reconstruction", inPlaceOnly, "vibe", "vibe", true, false},
+		{"other agent's session needs reconstruction", inPlaceOnly, "vibe", "claude", false, false},
+		{"serializing agent accepts any session", full, "claude", "vibe", true, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := canResumeInto(tt.target, tt.targetID, tt.sourceID, tt.fromCloud); got != tt.want {
+				t.Errorf("canResumeInto() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestPrepareResumeTargetLoadsSourceFromOriginCwd guards the cross-project resume fix:
 // the source session must be loaded from the directory it was launched in (fromCwd),
 // not the user's current cwd, while the reconstructed file is still written under the
