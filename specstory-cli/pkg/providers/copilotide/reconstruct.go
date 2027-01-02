@@ -19,6 +19,7 @@ import (
 	"golang.org/x/term"
 	_ "modernc.org/sqlite" // Pure Go SQLite driver, for the workspace state.vscdb index write
 
+	"github.com/specstoryai/getspecstory/specstory-cli/pkg/log"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/spi"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/spi/schema"
 )
@@ -163,7 +164,7 @@ func (p *Provider) waitUntilAppQuit() {
 		return
 	}
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
-		fmt.Fprintf(os.Stderr, "\nWarning: %s is running — the imported session may not appear in its Chat panel. Quit it fully before resuming to avoid this.\n", p.variant.AppName)
+		log.UserWarn("%s is running — the imported session may not appear in its Chat panel. Quit it fully before resuming to avoid this.", p.variant.AppName)
 		return
 	}
 	// On macOS, closing every window still leaves the app running — only a real

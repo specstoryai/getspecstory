@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/analytics"
+	"github.com/specstoryai/getspecstory/specstory-cli/pkg/log"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/providers/vscode"
 	"github.com/specstoryai/getspecstory/specstory-cli/pkg/spi"
 )
@@ -480,20 +481,20 @@ func (p *Provider) ListAllAgentChatSessions() ([]spi.GlobalSessionRef, error) {
 // note only makes sense in that case, not on a plain `specstory run cursoride`.
 func (p *Provider) ExecAgentAndWatch(projectPath string, customCommand string, resumeSessionID string, debugRaw bool, sessionCallback func(*spi.AgentChatSession)) error {
 	if resumeSessionID != "" {
-		fmt.Fprintln(os.Stderr, "\nSession is ready in the Cursor IDE. Open the Agents panel to find it.")
+		log.UserMessage("\nSession is ready in the Cursor IDE. Open the Agents panel to find it.\n")
 	}
 	if err := openCursorIDE(projectPath, customCommand); err != nil {
 		// Opening is best-effort; a failure here should not surface as a hard error
 		// since the user can open Cursor manually and watching still works.
 		slog.Debug("Could not open Cursor IDE automatically", "error", err)
-		fmt.Fprintf(os.Stderr, "Open Cursor IDE manually in: %s\n", projectPath)
+		log.UserMessage("Open Cursor IDE manually in: %s\n", projectPath)
 		if errors.Is(err, vscode.ErrCLIMissing) {
-			fmt.Fprintln(os.Stderr, "To let SpecStory open the project for you, install Cursor's shell command:")
-			fmt.Fprintln(os.Stderr, "open the command palette in Cursor (Cmd/Ctrl+Shift+P) and run \"Shell Command: Install 'cursor' command\".")
+			log.UserMessage("To let SpecStory open the project for you, install Cursor's shell command:\n")
+			log.UserMessage("open the command palette in Cursor (Cmd/Ctrl+Shift+P) and run \"Shell Command: Install 'cursor' command\".\n")
 		}
 	}
 
-	fmt.Fprintln(os.Stderr, "Watching Cursor IDE sessions in this project — press Ctrl-C to stop.")
+	log.UserMessage("Watching Cursor IDE sessions in this project — press Ctrl-C to stop.\n")
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
@@ -508,7 +509,7 @@ func (p *Provider) ExecAgentAndWatch(projectPath string, customCommand string, r
 			return nil
 		}
 		if !printedWaiting {
-			fmt.Fprintln(os.Stderr, "Waiting for Cursor to open this project...")
+			log.UserMessage("Waiting for Cursor to open this project...\n")
 			printedWaiting = true
 		}
 		slog.Debug("Cursor IDE watcher not ready, retrying", "error", err)
